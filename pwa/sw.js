@@ -1,4 +1,4 @@
-const CACHE_NAME = 'seyahat-rehberi-v5';
+const CACHE_NAME = 'seyahat-rehberi-v6';
 const APP_SHELL = [
   './',
   './index.html',
@@ -11,9 +11,24 @@ const APP_SHELL = [
   './icons/icon-512.png'
 ];
 
+const EXTERNAL_PRECACHE = [
+  'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
+  'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'
+];
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL))
+    caches.open(CACHE_NAME).then(async (cache) => {
+      await cache.addAll(APP_SHELL);
+      // Harita kütüphanesini çevrimdışı kullanım için arka planda önbelleğe al
+      await Promise.allSettled(
+        EXTERNAL_PRECACHE.map((url) =>
+          fetch(url, { mode: 'cors' }).then((res) => {
+            if (res && res.ok) return cache.put(url, res);
+          })
+        )
+      );
+    })
   );
   self.skipWaiting();
 });
@@ -32,22 +47,47 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
-  // API çağrılarını önbelleğe alma
+
+  // Canlı API çağrılarını önbelleğe alma
   if (
     url.hostname.includes('openai.com') ||
     url.hostname.includes('tavily.com') ||
-    url.hostname.includes('mymemory.translated.net')
+    url.hostname.includes('mymemory.translated.net') ||
+    url.hostname.includes('nominatim.openstreetmap.org')
   ) {
     return;
   }
 
+  // Sayfa açılışı (iPhone Ana Ekranından uçak modunda açıldığında anında açılsın)
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response && response.status === 200) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match('./index.html').then((res) => res || caches.match('./')))
+    );
+    return;
+  }
+
+  // Uygulama dosyaları ve harita bileşenleri için Cache-First + arka plan güncelleme
   event.respondWith(
     caches.match(request).then((cached) => {
       const networkFetch = fetch(request)
         .then((response) => {
-          if (response && response.status === 200 && url.origin === self.location.origin) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          if (response && response.status === 200) {
+            const isLocal = url.origin === self.location.origin;
+            const isLeafletOrTile =
+              url.hostname.includes('unpkg.com') ||
+              url.hostname.includes('tile.openstreetmap.org');
+            if (isLocal || isLeafletOrTile) {
+              const copy = response.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+            }
           }
           return response;
         })

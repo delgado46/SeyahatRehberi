@@ -25,7 +25,32 @@ struct RoutePlannerView: View {
                     }
 
                     if let route = viewModel.currentRoute {
+                        if viewModel.generatedDayRoutes.count > 1 {
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 8) {
+                                    ForEach(Array(viewModel.generatedDayRoutes.enumerated()), id: \.offset) { index, dayRoute in
+                                        Button {
+                                            viewModel.selectTripDay(index: index)
+                                        } label: {
+                                            VStack(alignment: .leading, spacing: 2) {
+                                                Text("\(dayRoute.dayNumber). Gün")
+                                                    .font(.caption.weight(.bold))
+                                                Text(dayRoute.country)
+                                                    .font(.caption2)
+                                                    .opacity(0.85)
+                                            }
+                                            .padding(.horizontal, 12)
+                                            .padding(.vertical, 8)
+                                            .foregroundStyle(viewModel.selectedDayIndex == index ? .white : .primary)
+                                            .background(viewModel.selectedDayIndex == index ? AppTheme.primary : AppTheme.surface, in: RoundedRectangle(cornerRadius: 12))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
                         routeHeaderCard(route: route)
+                        stayAreasCard(route: route)
 
                         RouteMapView(
                             stops: route.sortedStops,
@@ -56,8 +81,8 @@ struct RoutePlannerView: View {
                     } else {
                         EmptyStateBanner(
                             icon: "map.fill",
-                            title: "Akıllı Günlük Gezi ve Lezzet Rotası",
-                            subtitle: "Bulunduğunuz konumu veya gideceğiniz şehri seçin; haritada çizili sırayla gezilecek yerler, müze bilet rehberleri ve yerel restoranları hazırlayalım."
+                            title: "Çok Günlü Ülke, Gezi ve Konaklama Planı",
+                            subtitle: "Hangi ülkede kaç gün kalacağınızı seçin; her gün için ayrı rota, harita çizimi, kalınacak en iyi bölgeler ve yerel restoranları hazırlayalım."
                         )
                     }
                 }
@@ -81,16 +106,49 @@ struct RoutePlannerView: View {
         }
     }
 
+    private func stayAreasCard(route: TravelRouteRecord) -> some View {
+        SectionCard {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Label("Nerede Kalınır? (\(route.city))", systemImage: "bed.double.fill")
+                        .font(.headline)
+                        .foregroundStyle(AppTheme.accent)
+                    Spacer()
+                    BadgePill("Konaklama", color: AppTheme.accent)
+                }
+                ForEach(viewModel.stayAreasForCurrentRoute) { tip in
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text(tip.area)
+                                .font(.subheadline.weight(.bold))
+                            Spacer()
+                            BadgePill(tip.priceNote, color: AppTheme.success)
+                        }
+                        Text("Kimler için: \(tip.bestFor)")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Text("Ulaşım: \(tip.transit)")
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(AppTheme.primary)
+                    }
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
+                }
+            }
+        }
+    }
+
     private var plannerFormCard: some View {
         SectionCard {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    Label("Rota Oluşturucu", systemImage: "point.topleft.down.to.point.bottomright.curvepath.fill")
+                    Label("Ülke & Gün Planlayıcı", systemImage: "point.topleft.down.to.point.bottomright.curvepath.fill")
                         .font(.headline)
                         .foregroundStyle(AppTheme.primary)
                     Spacer()
                     if viewModel.currentRoute != nil {
-                        Button(showForm ? "Gizle" : "Yeni Rota") {
+                        Button(showForm ? "Gizle" : "Yeni Plan") {
                             withAnimation { showForm.toggle() }
                         }
                         .font(.caption.weight(.semibold))
@@ -98,8 +156,43 @@ struct RoutePlannerView: View {
                 }
 
                 if showForm {
+                    HStack {
+                        BadgePill("Toplam: \(viewModel.totalPlannedDays) Gün • \(viewModel.countryStays.count) Ülke", color: AppTheme.success)
+                        Spacer()
+                        Button("+ Ülke Ekle") {
+                            viewModel.addCountryStay()
+                        }
+                        .font(.caption.weight(.semibold))
+                    }
+
+                    ForEach($viewModel.countryStays) { $stay in
+                        HStack(spacing: 8) {
+                            Picker("Ülke", selection: $stay.country) {
+                                ForEach(viewModel.availableCountries, id: \.self) { country in
+                                    Text(country).tag(country)
+                                }
+                            }
+                            .pickerStyle(.menu)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 8))
+
+                            Stepper("\(stay.days) Gün", value: $stay.days, in: 1...14)
+                                .font(.caption.weight(.semibold))
+
+                            if viewModel.countryStays.count > 1 {
+                                Button(role: .destructive) {
+                                    viewModel.removeCountryStay(id: stay.id)
+                                } label: {
+                                    Image(systemName: "xmark.circle.fill")
+                                }
+                            }
+                        }
+                    }
+
                     HStack(spacing: 8) {
-                        TextField("Şehir (Örn: Roma, Paris, Tokyo)", text: $viewModel.cityQuery)
+                        TextField("Odak Şehir (Örn: Roma, Paris, Tokyo)", text: $viewModel.cityQuery)
                             .textFieldStyle(.roundedBorder)
 
                         Button {
@@ -111,9 +204,6 @@ struct RoutePlannerView: View {
                         .buttonStyle(.bordered)
                         .accessibilityLabel("Mevcut Konumumu Kullan")
                     }
-
-                    Stepper("Planlanan Gün: \(viewModel.dayNumber). Gün", value: $viewModel.dayNumber, in: 1...7)
-                        .font(.subheadline)
 
                     VStack(alignment: .leading, spacing: 6) {
                         Text("İlgi Alanları")

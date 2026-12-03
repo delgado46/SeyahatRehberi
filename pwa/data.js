@@ -1213,7 +1213,10 @@ window.AIRPORTS_CATALOG = [
   { code: "SFO", name: "San Francisco Uluslararası", city: "San Francisco", country: "ABD", aliases: "usa amerika" },
   { code: "YYZ", name: "Toronto Pearson", city: "Toronto", country: "Kanada", aliases: "canada" },
   { code: "IST", name: "İstanbul Havalimanı", city: "İstanbul", country: "Türkiye", aliases: "istanbul turkey" },
-  { code: "SAW", name: "İstanbul Sabiha Gökçen", city: "İstanbul", country: "Türkiye", aliases: "istanbul turkey" }
+  { code: "SAW", name: "İstanbul Sabiha Gökçen", city: "İstanbul", country: "Türkiye", aliases: "istanbul turkey" },
+  { code: "ESB", name: "Ankara Esenboğa", city: "Ankara", country: "Türkiye", aliases: "ankara turkey" },
+  { code: "ADB", name: "İzmir Adnan Menderes", city: "İzmir", country: "Türkiye", aliases: "izmir turkey" },
+  { code: "AYT", name: "Antalya Havalimanı", city: "Antalya", country: "Türkiye", aliases: "antalya turkey" }
 ];
 
 // Puan, misafir yorumları ve fiyat/performansa göre seçilmiş otel önerileri
@@ -1431,5 +1434,92 @@ window.HOTELS_CATALOG = {
     }
   ]
 };
+
+// Ülke ve gün sayısına göre çok günlük gezi şablonları + kalınabilecek en iyi bölgeler
+window.COUNTRY_ITINERARY_PACKS = {
+  "italya": {
+    defaultCity: "Roma",
+    stayAreas: [
+      { area: "Monti & Termini Çevresi", bestFor: "İlk kez gidenler & havalimanı tren kolaylığı", priceNote: "120 - 180 € / gece", transit: "Leonardo Express + Metro B + Otobüs 40/64", why: "Kolezyum'a yürüyerek 10 dk, butik restoranlar ve güvenli sokaklar." },
+      { area: "Piazza Navona & Pantheon", bestFor: "Her yere yürüyerek gitmek isteyenler", priceNote: "160 - 260 € / gece", transit: "Otobüs 40, 64, 70", why: "Tarihi kalbin tam ortası; sabah erken kalabalıksız gezmek harikadır." },
+      { area: "Trastevere", bestFor: "Yerel lezzetler & akşam atmosferi", priceNote: "130 - 195 € / gece", transit: "Tramvay 8 + Tren FL1", why: "Arnavut kaldırımlı sokaklar ve Roma'nın en iyi yerel trattoria'ları." }
+    ],
+    extraDays: [
+      {
+        title: "Vatikan, Castel Sant'Angelo ve Trastevere",
+        overview: "Sabah Vatikan Müzeleri ve Aziz Petrus Bazilikası, öğleden sonra Tiber kıyısı ve akşam Trastevere'de geleneksel Roma mutfağı.",
+        estimatedWalkingKm: 5.2,
+        stops: [
+          { orderIndex: 1, name: "Vatikan Müzeleri & Sistina Şapeli", localName: "Musei Vaticani", category: "Müze", shortDescription: "Michelangelo'nun freskleri ve Rafaello Odaları. Online bilet şarttır.", visitDurationMinutes: 150, recommendedTimeSlot: "09:00 - 11:30", latitude: 41.9065, longitude: 12.4536, address: "Viale Vaticano", transitTipFromPrevious: "Metro A (Turuncu) 'Ottaviano' durağı veya Otobüs 49", ticketGuide: { title: "Vatikan Müzeleri Giriş Bileti", category: "Müze", city: "Roma", priceSummary: "20 € + 5 € online (~950 ₺)", channels: [{ type: "Resmi Web Sitesi", name: "tickets.museivaticani.va", instructions: "Biletleri en az 3-4 hafta önceden sadece resmi siteden alın.", url: "https://tickets.museivaticani.va" }], touristPasses: [], validationRules: "Pasaport/kimlik ve omuz-diz kapalı kıyafet zorunludur.", insiderTips: ["Sabah 08:30-09:00 seansı en ferah zamandır."] } },
+          { orderIndex: 2, name: "Aziz Petrus Bazilikası", localName: "Basilica di San Pietro", category: "Tarihi Yapı", shortDescription: "Dünyanın en büyük bazilikası (giriş ücretsiz, kubbe çıkışı 8-10 €).", visitDurationMinutes: 75, recommendedTimeSlot: "12:00 - 13:15", latitude: 41.9022, longitude: 12.4539, address: "Piazza San Pietro", transitTipFromPrevious: "10 dk yürüyüş", ticketGuide: null },
+          { orderIndex: 3, name: "Castel Sant'Angelo", localName: "Castel Sant'Angelo", category: "Kale & Manzara", shortDescription: "Tiber Nehri kıyısında tarihi kale ve panoramik Roma terası.", visitDurationMinutes: 60, recommendedTimeSlot: "14:30 - 15:30", latitude: 41.9031, longitude: 12.4663, address: "Lungotevere Castello, 50", transitTipFromPrevious: "Via della Conciliazione'den 8 dk yürüyüş veya Otobüs 40/62", ticketGuide: null },
+          { orderIndex: 4, name: "Trastevere & Santa Maria Meydanı", localName: "Trastevere", category: "Semt & Lezzet", shortDescription: "Roma'nın en canlı akşam semti, sokak müzisyenleri ve yerel trattoria'lar.", visitDurationMinutes: 120, recommendedTimeSlot: "17:00 - 19:30", latitude: 41.8894, longitude: 12.4700, address: "Piazza di Santa Maria in Trastevere", transitTipFromPrevious: "Otobüs 23 (Tiber kıyısı) veya 18 dk yürüyüş", ticketGuide: null }
+        ]
+      },
+      {
+        title: "Borghese Bahçeleri, İspanyol Merdivenleri & Gün Batımı",
+        overview: "Sanat, park yürüyüşü, lüks vitrinler ve Pincio Terası'ndan altın saat manzarası.",
+        estimatedWalkingKm: 4.9,
+        stops: [
+          { orderIndex: 1, name: "Galleria Borghese & Villa Borghese Parkı", localName: "Galleria Borghese", category: "Müze & Park", shortDescription: "Bernini ve Caravaggio başyapıtları ile Roma'nın en güzel parkı.", visitDurationMinutes: 120, recommendedTimeSlot: "09:30 - 11:30", latitude: 41.9142, longitude: 12.4922, address: "Piazzale Scipione Borghese, 5", transitTipFromPrevious: "Otobüs 910 (Termini'den) veya Metro A 'Spagna' + 12 dk yürüyüş", ticketGuide: null },
+          { orderIndex: 2, name: "Pincio Terası & Piazza del Popolo", localName: "Terrazza del Pincio", category: "Manzara", shortDescription: "Roma çatıları ve Aziz Petrus kubbesinin en ünlü fotoğraf noktası.", visitDurationMinutes: 45, recommendedTimeSlot: "12:00 - 12:45", latitude: 41.9114, longitude: 12.4782, address: "Viale Gabriele D'Annunzio", transitTipFromPrevious: "Park içinden 10 dk keyifli yürüyüş", ticketGuide: null },
+          { orderIndex: 3, name: "İspanyol Merdivenleri & Via Condotti", localName: "Piazza di Spagna", category: "Meydan & Alışveriş", shortDescription: "Tarihi merdivenler, ünlü kafeler ve ara sokak dondurmacıları.", visitDurationMinutes: 90, recommendedTimeSlot: "14:00 - 15:30", latitude: 41.9058, longitude: 12.4823, address: "Piazza di Spagna", transitTipFromPrevious: "Via del Babuino'dan 8 dk yürüyüş veya Metro A 'Flaminio → Spagna'", ticketGuide: null },
+          { orderIndex: 4, name: "Giardino degli Aranci (Portakal Bahçesi)", localName: "Parco Savello", category: "Gün Batımı", shortDescription: "Aventino Tepesi'nde gün batımı ve ünlü Malta Şövalyeleri anahtar deliği.", visitDurationMinutes: 60, recommendedTimeSlot: "17:00 - 18:00", latitude: 41.8851, longitude: 12.4803, address: "Piazza Pietro D'Illiria", transitTipFromPrevious: "Metro B 'Circo Massimo' veya Otobüs 81 / 170", ticketGuide: null }
+        ]
+      }
+    ]
+  },
+  "fransa": {
+    defaultCity: "Paris",
+    stayAreas: [
+      { area: "Le Marais (3. & 4. Bölge)", bestFor: "Yürüyerek gezme, kafe ve butikler", priceNote: "160 - 250 € / gece", transit: "Metro 1 (Saint-Paul) + RER B (Châtelet)", why: "Paris'in en güvenli, şık ve canlı tarihi bölgesi." },
+      { area: "Saint-Germain-des-Prés (6. Bölge)", bestFor: "Klasik Paris atmosferi & aileler", priceNote: "190 - 290 € / gece", transit: "Metro 4 + RER B (Saint-Michel)", why: "Orsay, Lüksemburg Bahçesi ve Seine nehrine yürüyüş mesafesi." },
+      { area: "Gare de Lyon / Bercy (12. Bölge)", bestFor: "Bütçe dostu modern oteller", priceNote: "110 - 170 € / gece", transit: "Metro 1 & Metro 14", why: "Otomatik hızlı hatlarla 10 dk'da merkeze ulaşım, daha makul fiyatlar." }
+    ],
+    extraDays: [
+      {
+        title: "Montmartre, Sacré-Cœur ve Champs-Élysées",
+        overview: "Sanatçılar tepesi Montmartre'dan başlayıp Galeries Lafayette terası ve Zafer Takı gün batımına uzanan gün.",
+        estimatedWalkingKm: 5.5,
+        stops: [
+          { orderIndex: 1, name: "Sacré-Cœur Bazilikası & Montmartre", localName: "Basilique du Sacré-Cœur", category: "Semt & Manzara", shortDescription: "Paris'i tepeden gören beyaz bazilika ve Ressamlar Meydanı (Place du Tertre).", visitDurationMinutes: 120, recommendedTimeSlot: "09:30 - 11:30", latitude: 48.8867, longitude: 2.3431, address: "35 Rue du Chevalier de la Barre", transitTipFromPrevious: "Metro 2 'Anvers' + Füniküler veya Metro 12 'Abbesses'", ticketGuide: null },
+          { orderIndex: 2, name: "Galeries Lafayette Çatı Terası & Opéra", localName: "Opéra Garnier", category: "Mimari & Manzara", shortDescription: "Ücretsiz panoramik teras ve ünlü cam kubbe.", visitDurationMinutes: 75, recommendedTimeSlot: "13:00 - 14:15", latitude: 48.8738, longitude: 2.3320, address: "40 Bd Haussmann", transitTipFromPrevious: "Metro 12 → 7 veya Otobüs 68", ticketGuide: null },
+          { orderIndex: 3, name: "Champs-Élysées & Zafer Takı", localName: "Arc de Triomphe", category: "Anıt & Bulvar", shortDescription: "Zafer Takı tepesinden Eyfel Kulesi ve 12 bulvarın simetrik manzarası.", visitDurationMinutes: 90, recommendedTimeSlot: "16:00 - 17:30", latitude: 48.8738, longitude: 2.2950, address: "Place Charles de Gaulle", transitTipFromPrevious: "Metro 1 'Charles de Gaulle - Étoile' veya RER A", ticketGuide: null }
+        ]
+      },
+      {
+        title: "Notre-Dame, Sainte-Chapelle & Le Marais",
+        overview: "Paris'in doğduğu Île de la Cité adası, vitray şöleni ve Le Marais sokakları.",
+        estimatedWalkingKm: 4.8,
+        stops: [
+          { orderIndex: 1, name: "Sainte-Chapelle & Notre-Dame Çevresi", localName: "Sainte-Chapelle", category: "Tarihi Yapı", shortDescription: "13. yüzyıldan kalma büyüleyici renkli vitraylar ve Seine kitapçıları.", visitDurationMinutes: 90, recommendedTimeSlot: "09:30 - 11:00", latitude: 48.8554, longitude: 2.3450, address: "10 Bd du Palais", transitTipFromPrevious: "Metro 4 'Cité' veya RER B 'Saint-Michel'", ticketGuide: null },
+          { orderIndex: 2, name: "Lüksemburg Bahçeleri", localName: "Jardin du Luxembourg", category: "Park", shortDescription: "Paris'in en zarif bahçesinde kahve molası.", visitDurationMinutes: 60, recommendedTimeSlot: "12:00 - 13:00", latitude: 48.8462, longitude: 2.3372, address: "Rue de Médicis", transitTipFromPrevious: "RER B 'Luxembourg' veya 12 dk yürüyüş", ticketGuide: null },
+          { orderIndex: 3, name: "Place des Vosges & Le Marais", localName: "Place des Vosges", category: "Meydan & Semt", shortDescription: "Paris'in en eski meydanı, sanat galerileri ve falafel/pastane durakları.", visitDurationMinutes: 120, recommendedTimeSlot: "15:00 - 17:00", latitude: 48.8556, longitude: 2.3655, address: "Place des Vosges", transitTipFromPrevious: "Otobüs 96 veya Metro 1 'Saint-Paul'", ticketGuide: null }
+        ]
+      }
+    ]
+  },
+  "japonya": {
+    defaultCity: "Tokyo",
+    stayAreas: [
+      { area: "Shinjuku", bestFor: "İlk kez gidenler & tüm tren/otobüs bağlantıları", priceNote: "15.000 - 26.000 ¥ / gece", transit: "JR Yamanote (JY) + Limousine Bus #3", why: "Tokyo'nun her köşesine ve Fuji/Hakone turlarına direkt aktarma merkezi." },
+      { area: "Ginza", bestFor: "Sakin, lüks ve güvenli aile konaklaması", priceNote: "25.000 - 42.000 ¥ / gece", transit: "Keikyu + Asakusa Metro (A)", why: "Haneda'ya direkt ulaşım, tertemiz geniş bulvarlar ve harika restoranlar." },
+      { area: "Asakusa", bestFor: "Ekonomik bütçe & geleneksel atmosfer", priceNote: "10.000 - 16.000 ¥ / gece", transit: "Toei Asakusa (A) + Ginza Metro (G)", why: "Geleneksel tapınak çevresi ve çok makul otel fiyatları." }
+    ],
+    extraDays: [
+      {
+        title: "Asakusa, Akihabara ve Ginza",
+        overview: "Geleneksel Senso-ji tapınağından teknoloji merkezi Akihabara'ya ve akşam Ginza ışıklarına.",
+        estimatedWalkingKm: 5.6,
+        stops: [
+          { orderIndex: 1, name: "Senso-ji Tapınağı & Nakamise Çarşısı", localName: "浅草寺", category: "Tapınak", shortDescription: "Tokyo'nun en eski Budist tapınağı ve geleneksel sokak lezzetleri.", visitDurationMinutes: 100, recommendedTimeSlot: "09:00 - 10:40", latitude: 35.7148, longitude: 139.7967, address: "2-3-1 Asakusa, Taito", transitTipFromPrevious: "Ginza Metro (G19) veya Asakusa Metro (A18)", ticketGuide: null },
+          { orderIndex: 2, name: "Akihabara Elektronik & Anime Bölgesi", localName: "秋葉原", category: "Kültür & Alışveriş", shortDescription: "Elektronik mağazaları, retro oyunlar ve temalı kafeler.", visitDurationMinutes: 120, recommendedTimeSlot: "13:00 - 15:00", latitude: 35.6984, longitude: 139.7731, address: "Sotokanda, Chiyoda", transitTipFromPrevious: "Tsukuba Express veya Ginza Hattı → JR Yamanote", ticketGuide: null },
+          { orderIndex: 3, name: "Ginza Akşam Yürüyüşü", localName: "銀座", category: "Semt & Yemek", shortDescription: "Mimari harikası mağazalar, suşi ve ramen durakları.", visitDurationMinutes: 120, recommendedTimeSlot: "17:00 - 19:00", latitude: 35.6717, longitude: 139.7650, address: "Ginza, Chuo-ku", transitTipFromPrevious: "JR Yamanote (JY) 'Yurakucho' (2 durak)", ticketGuide: null }
+        ]
+      }
+    ]
+  }
+};
+
 
 

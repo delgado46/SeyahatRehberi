@@ -111,6 +111,58 @@ struct ArrivalGuideView: View {
                 if showPlannerForm {
                     VStack(alignment: .leading, spacing: 10) {
                         HStack {
+                            Text("Uçağın Kalkış Noktası (İsteğe Bağlı)")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            if !viewModel.departureAirportQuery.isEmpty {
+                                Button("Temizle") {
+                                    viewModel.departureAirportQuery = ""
+                                }
+                                .font(.caption2.weight(.semibold))
+                            }
+                        }
+
+                        TextField("Örn: İstanbul (IST), Sabiha Gökçen (SAW), Ankara (ESB)...", text: $viewModel.departureAirportQuery)
+                            .textFieldStyle(.roundedBorder)
+
+                        HStack {
+                            Text("Aktarma Bilgileri (İsteğe Bağlı)")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Button("+ Aktarma Ekle") {
+                                viewModel.addLayover()
+                            }
+                            .font(.caption.weight(.semibold))
+                        }
+
+                        ForEach($viewModel.layovers) { $layover in
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack {
+                                    Text("Aktarma Havalimanı")
+                                        .font(.caption2.weight(.bold))
+                                        .foregroundStyle(AppTheme.accent)
+                                    Spacer()
+                                    Button("Kaldır", role: .destructive) {
+                                        viewModel.removeLayover(id: layover.id)
+                                    }
+                                    .font(.caption2)
+                                }
+                                TextField("Örn: Frankfurt (FRA), Doha (DOH)", text: $layover.airportName)
+                                    .textFieldStyle(.roundedBorder)
+                                HStack(spacing: 8) {
+                                    TextField("Bekleme (2s 15dk)", text: $layover.waitDuration)
+                                        .textFieldStyle(.roundedBorder)
+                                    TextField("Bagaj / Transit Notu", text: $layover.baggageNote)
+                                        .textFieldStyle(.roundedBorder)
+                                }
+                            }
+                            .padding(10)
+                            .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
+                        }
+
+                        HStack {
                             Text("İniş Yapılacak Ülke (İsteğe Bağlı)")
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(.secondary)

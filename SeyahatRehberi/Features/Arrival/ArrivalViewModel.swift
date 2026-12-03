@@ -23,6 +23,16 @@ final class ArrivalViewModel: NSObject {
         case cheapest = "En Ucuz"
     }
 
+    struct FlightLayover: Identifiable, Hashable {
+        let id = UUID()
+        var airportName: String = ""
+        var waitDuration: String = "2s 15dk"
+        var baggageNote: String = "Bagaj hedefe doğrudan aktarılır"
+    }
+
+    var departureAirportQuery: String = ""
+    var layovers: [FlightLayover] = []
+
     var countryQuery: String = ""
     var countrySuggestions: [String] = []
     var airportQuery: String = "Roma Fiumicino (FCO)"
@@ -251,7 +261,16 @@ final class ArrivalViewModel: NSObject {
         }
     }
 
+    func addLayover() {
+        layovers.append(FlightLayover())
+    }
+
+    func removeLayover(id: UUID) {
+        layovers.removeAll { $0.id == id }
+    }
+
     func generateGuide(modelContext: ModelContext, appState: AppState) async {
+        let trimmedDeparture = departureAirportQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedCountry = countryQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedAirport = airportQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedDest = destinationAddress.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -268,7 +287,15 @@ final class ArrivalViewModel: NSObject {
         airportSuggestions = []
         addressSuggestions = []
 
-        let combinedAirportQuery = trimmedCountry.isEmpty ? trimmedAirport : "\(trimmedAirport), \(trimmedCountry)"
+        let activeLayovers = layovers.filter { !$0.airportName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        var combinedAirportQuery = trimmedCountry.isEmpty ? trimmedAirport : "\(trimmedAirport), \(trimmedCountry)"
+        if !trimmedDeparture.isEmpty {
+            combinedAirportQuery = "Kalkış: \(trimmedDeparture) → \(combinedAirportQuery)"
+        }
+        if !activeLayovers.isEmpty {
+            let layoverText = activeLayovers.map { "\($0.airportName) (\($0.waitDuration))" }.joined(separator: ", ")
+            combinedAirportQuery += " | Aktarma: \(layoverText)"
+        }
 
         do {
             let dto = try await TravelGuideOrchestrator.shared.generateArrivalGuide(
@@ -278,13 +305,49 @@ final class ArrivalViewModel: NSObject {
                 passengerCount: passengerCount
             )
             let record = ArrivalGuideRecord(from: dto)
+
+            var preSteps: [ArrivalStep] = []
+            if !trimmedDeparture.isEmpty {
+                preSteps.append(
+                    ArrivalStep(
+                        stepNumber: 0,
+                        title: "Kalkış: \(trimmedDeparture)",
+                        detail: "Dış hatlar uçuşundan en az 2,5-3 saat önce terminalde olun. Pasaport, vize ve otel rezervasyonunuz çevrimdışı hazır olsun.",
+                        estimatedMinutes: 150,
+                        tip: "Online check-in yapıp biniş kartınızı Apple Cüzdan'a ekleyin."
+                    )
+                )
+            }
+            for (index, layover) in activeLayovers.enumerated() {
+                preSteps.append(
+                    ArrivalStep(
+                        stepNumber: 0,
+                        title: "\(index + 1). Aktarma: \(layover.airportName) (\(layover.waitDuration))",
+                        detail: "İniş sonrası 'Flight Connections / Transfer' tabelalarını izleyin. \(layover.baggageNote).",
+                        estimatedMinutes: 45,
+                        tip: "İlk Schengen aktarmasında pasaport kontrolünden geçeceğinizi unutmayın."
+                    )
+                )
+            }
+            if !preSteps.isEmpty {
+                record.steps = (preSteps + record.steps).enumerated().map { idx, step in
+                    ArrivalStep(
+                        stepNumber: idx + 1,
+                        title: step.title,
+                        detail: step.detail,
+                        estimatedMinutes: step.estimatedMinutes,
+                        tip: step.tip
+                    )
+                }
+            }
+
             modelContext.insert(record)
             try? modelContext.save()
 
             currentGuide = record
             appState.activeCityContext = record.city
             appState.activeCountryContext = trimmedCountry.isEmpty ? record.country : trimmedCountry
-            saveConfirmationMessage = "Varış rehberi ve bilet bilgileri çevrimdışı erişim için cihaza kaydedildi."
+            saveConfirmationMessage = "Uçuş, aktarma ve varış rehberi çevrimdışı erişim için cihaza kaydedildi."
         } catch {
             errorMessage = error.localizedDescription
         }

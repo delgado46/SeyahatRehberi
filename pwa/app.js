@@ -254,6 +254,7 @@
   }
 
   async function generateArrivalPlan() {
+    const departureInput = (document.getElementById('departure-airport-input')?.value || '').trim();
     const countryInput = (document.getElementById('country-input')?.value || '').trim();
     const airportInput = document.getElementById('airport-input').value.trim();
     const hotelInput = document.getElementById('hotel-input').value.trim();
@@ -267,9 +268,13 @@
     btn.disabled = true;
     btn.textContent = 'Varış Rehberi Hazırlanıyor...';
 
+    const activeLayovers = (state.layovers || []).filter((l) => (l.airport || '').trim().length > 0);
     let plan = findArrivalTemplate(airportInput, hotelInput, countryInput);
     plan.destinationAddress = hotelInput;
     if (countryInput) plan.country = countryInput;
+    plan.departureAirport = departureInput || null;
+    plan.departureCode = state.detectedDeparture?.code || (departureInput.match(/\(([A-Z]{3})\)/)?.[1] || '');
+    plan.layovers = activeLayovers.map((l) => ({ ...l }));
     plan.id = 'arr_' + Date.now();
     plan.createdAt = new Date().toLocaleDateString('tr-TR');
 
@@ -277,18 +282,59 @@
     if (cfg.llmKey && navigator.onLine) {
       try {
         const countryContextStr = countryInput ? ` (${countryInput} ülkesinde)` : '';
+        const depContextStr = departureInput ? `Uçağın kalkış noktası: "${departureInput}". ` : '';
+        const layoverContextStr = activeLayovers.length
+          ? `Aktarma noktaları: ${activeLayovers.map((l, i) => `${i + 1}. aktarma: ${l.airport} (Bekleme: ${l.waitDuration}, Bagaj/Not: ${l.baggageRule})`).join(' | ')}. `
+          : '';
         const aiPlan = await requestLLMJson(
           cfg,
-          `Sen yurt dışı seyahat uzmanısın. "${airportInput}"${countryContextStr} havalimanından "${hotelInput}" adresine uçaktan iniş anından kapıya kadar adım adım Türkçe varış rehberi ve karşılaştırmalı ulaşım seçenekleri (Tren, Metro, Otobüs, Havalimanı Servisi, Taksi, Araç Çağırma) üret.
+          `Sen yurt dışı seyahat uzmanısın. ${depContextStr}${layoverContextStr}"${airportInput}"${countryContextStr} havalimanından "${hotelInput}" adresine kalkış, aktarma (varsa), iniş anından kapıya kadar adım adım Türkçe varış rehberi ve karşılaştırmalı ulaşım seçenekleri (Tren, Metro, Otobüs, Havalimanı Servisi, Taksi, Araç Çağırma) üret.
           ÇOK ÖNEMLİ: Her ulaşım seçeneği için kullanıcının tam olarak HANGİ NUMARALI OTOBÜSE, METRO HATTINA, TRAMVAYA veya TRENE bineceğini, biniş durağını, iniş durağını ve aracın önündeki yön tabelasını 'transitLegs' dizisinde eksiksiz yaz!
           Tam olarak şu JSON yapısını döndür: {"airportName":"","airportCode":"","city":"","country":"","currencyCode":"","summary":"","steps":[{"stepNumber":1,"title":"","detail":"","estimatedMinutes":15,"tip":""}],"touristPasses":[{"name":"","durationText":"","priceText":"","savingsNote":"","whereToBuy":""}],"transportOptions":[{"mode":"Tren","providerName":"","routeLineName":"","estimatedMinutes":30,"estimatedCostLocal":12,"currencyCode":"EUR","estimatedCostTRY":450,"transfersCount":0,"operatingHours":"","luggageFriendliness":"","boardingPoint":"","notes":"","transitLegs":[{"vehicleType":"bus","lineCode":"Otobüs 40","fromStop":"Biniş Durağı (Peron)","toStop":"İniş Durağı","direction":"Ön Tabela / Yön Adı","durationMin":15}],"ticketGuide":{"title":"","category":"Havalimanı Ulaşımı","city":"","priceSummary":"","channels":[{"type":"Bilet Otomatı","name":"","instructions":"","url":""}],"touristPasses":[],"validationRules":"","insiderTips":[""]}}]}`
         );
         if (aiPlan && Array.isArray(aiPlan.transportOptions) && aiPlan.transportOptions.length > 0) {
-          plan = { ...aiPlan, destinationAddress: hotelInput, id: plan.id, createdAt: plan.createdAt };
+          plan = {
+            ...aiPlan,
+            destinationAddress: hotelInput,
+            departureAirport: plan.departureAirport,
+            departureCode: plan.departureCode,
+            layovers: plan.layovers,
+            id: plan.id,
+            createdAt: plan.createdAt
+          };
         }
       } catch (e) {
         console.warn('LLM varış planı hatası, çevrimdışı şablon kullanıldı:', e);
       }
+    }
+
+    // Kalkış ve aktarma bilgileri girildiyse adım adım sürecin başına ekle
+    const preSteps = [];
+    if (departureInput) {
+      preSteps.push({
+        stepNumber: 0,
+        title: `Kalkış: ${departureInput}`,
+        detail: `Uçuştan en az 2,5-3 saat önce dış hatlar terminalinde olun. Pasaport, vize/yeşil pasaport ve otel rezervasyonunuzun çevrimdışı kopyası hazır olsun.`,
+        estimatedMinutes: 150,
+        tip: 'Online check-in yapıp biniş kartını Apple Cüzdan\'a ekleyin.'
+      });
+    }
+    activeLayovers.forEach((layover, i) => {
+      preSteps.push({
+        stepNumber: 0,
+        title: `${i + 1}. Aktarma: ${layover.airport} (${layover.waitDuration || 'Aktarma'})`,
+        detail: `İniş sonrası 'Flight Connections / Transfer' tabelalarını takip edin. Bagaj durumu: ${layover.baggageRule || 'Biletinizde bagajın son hedefe bağlı olup olmadığını kontrol edin'}.`,
+        estimatedMinutes: 45,
+        tip: 'Schengen bölgesine ilk giriş yaptığınız aktarma havalimanında pasaport kontrolünden geçersiniz; kapı değişimlerini ekranlardan izleyin.'
+      });
+    });
+
+    if (preSteps.length > 0) {
+      const mergedSteps = [...preSteps, ...(plan.steps || [])].map((s, idx) => ({
+        ...s,
+        stepNumber: idx + 1
+      }));
+      plan.steps = mergedSteps;
     }
 
     state.currentArrival = plan;
@@ -299,7 +345,7 @@
     renderArrivalPlan(plan);
     document.getElementById('arrival-form-body').style.display = 'none';
     document.getElementById('toggle-arrival-form-btn').textContent = 'Düzenle';
-    showToast('Varış rehberi çevrimdışı kaydedildi!');
+    showToast('Uçuş, aktarma ve varış rehberi çevrimdışı kaydedildi!');
 
     btn.disabled = false;
     btn.textContent = 'Adım Adım Varış Rehberi Oluştur';
@@ -327,13 +373,27 @@
 
     const modes = ['all', ...new Set(opts.map((o) => o.mode))];
 
+    const hasFlightChain = Boolean(plan.departureAirport || (plan.layovers && plan.layovers.length));
+    const flightChainHtml = hasFlightChain ? `
+      <div class="flight-route-summary" style="margin:8px 0;">
+        ${plan.departureAirport ? `<span class="flight-code-pill">${escHtml(plan.departureCode || plan.departureAirport.split(' ')[0])}</span><span class="line-arrow">→</span>` : ''}
+        ${(plan.layovers || []).map((l) => `
+          <span class="flight-layover-tag">Aktarma: ${escHtml(l.code || l.airport)} (${escHtml(l.waitDuration || 'Transit')})</span>
+          <span class="line-arrow">→</span>
+        `).join('')}
+        <span class="flight-code-pill" style="background:var(--success);">${escHtml(plan.airportCode)}</span>
+      </div>
+    ` : '';
+
     container.innerHTML = `
       <section class="card">
         <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
           <span class="pill">${escHtml(plan.airportCode)}</span>
+          ${(plan.layovers && plan.layovers.length) ? `<span class="pill accent">${plan.layovers.length} Aktarmalı Uçuş</span>` : ''}
           <span class="pill success">Çevrimdışı Hazır</span>
         </div>
         <h2 class="card-title">${escHtml(plan.airportName)} → ${escHtml(plan.destinationAddress)}</h2>
+        ${flightChainHtml}
         <p class="muted" style="margin:6px 0 0;">${escHtml(plan.summary)}</p>
       </section>
 
@@ -554,7 +614,14 @@
     if (e.target.id === 'ticket-modal') e.target.classList.remove('open');
   });
 
-  // --- İsteğe Bağlı Ülke + Havalimanı Yazarken Otomatik Tespit ve Tamamlama ---
+  // --- Kalkış Havalimanı, Aktarma Bilgileri, Ülke ve İniş Havalimanı Otomatik Tespiti ---
+  const departureInputEl = document.getElementById('departure-airport-input');
+  const departureListEl = document.getElementById('departure-suggestions');
+  const clearDepartureBtn = document.getElementById('clear-departure-btn');
+  const addLayoverBtn = document.getElementById('add-layover-btn');
+  const layoversContainerEl = document.getElementById('layovers-container');
+  const flightPreviewEl = document.getElementById('flight-route-preview');
+
   const countryInputEl = document.getElementById('country-input');
   const countryListEl = document.getElementById('country-suggestions');
   const clearCountryBtn = document.getElementById('clear-country-btn');
@@ -567,8 +634,154 @@
   let airportRemoteTimer = null;
   let hotelRemoteTimer = null;
 
+  state.detectedDeparture = null;
+  state.layovers = [];
   state.selectedCountry = '';
   state.detectedAirport = (window.AIRPORTS_CATALOG || [])[0] || null;
+
+  function updateFlightRoutePreview() {
+    const depVal = departureInputEl.value.trim();
+    const depCode = state.detectedDeparture?.code || (depVal.match(/\(([A-Z]{3})\)/)?.[1] || depVal.slice(0, 12));
+    const arrCode = state.detectedAirport?.code || (airportInputEl.value.match(/\(([A-Z]{3})\)/)?.[1] || 'HEDEF');
+    const validLayovers = state.layovers.filter((l) => (l.airport || '').trim().length > 0);
+
+    if (!depVal && !validLayovers.length) {
+      flightPreviewEl.style.display = 'none';
+      return;
+    }
+
+    flightPreviewEl.style.display = 'flex';
+    flightPreviewEl.innerHTML = `
+      ${depVal ? `<span class="flight-code-pill">${escHtml(depCode)}</span><span class="line-arrow">→</span>` : ''}
+      ${validLayovers.map((l) => `
+        <span class="flight-layover-tag">${escHtml(l.code || l.airport)} • ${escHtml(l.waitDuration || 'Aktarma')}</span>
+        <span class="line-arrow">→</span>
+      `).join('')}
+      <span class="flight-code-pill" style="background:var(--success);">${escHtml(arrCode)}</span>
+    `;
+  }
+
+  function renderLayovers() {
+    if (!state.layovers.length) {
+      layoversContainerEl.innerHTML = '';
+      updateFlightRoutePreview();
+      return;
+    }
+
+    layoversContainerEl.innerHTML = state.layovers.map((l, idx) => `
+      <div class="layover-card" data-layover-row="${idx}">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong style="font-size:12.5px; color:var(--accent);">${idx + 1}. Aktarma Noktası</strong>
+          <button type="button" class="btn-link" style="color:var(--danger); font-size:12px;" data-remove-layover="${idx}">Kaldır</button>
+        </div>
+        <input type="text" class="input" style="padding:9px 11px; font-size:13.5px;" data-layover-airport="${idx}" value="${escHtml(l.airport)}" placeholder="Aktarma havalimanı (Örn: Frankfurt FRA, Doha DOH, Münih MUC)" />
+        <div class="form-row">
+          <input type="text" class="input" style="padding:8px 10px; font-size:13px;" data-layover-wait="${idx}" value="${escHtml(l.waitDuration)}" placeholder="Bekleme (Örn: 2s 15dk)" />
+          <select class="select" style="padding:8px 10px; font-size:12.5px;" data-layover-bag="${idx}">
+            <option value="Bagaj hedefe doğrudan aktarılır" ${l.baggageRule === 'Bagaj hedefe doğrudan aktarılır' ? 'selected' : ''}>Bagaj hedefe bağlı</option>
+            <option value="Aktarmada bagajı alıp tekrar teslim etmelisiniz" ${l.baggageRule === 'Aktarmada bagajı alıp tekrar teslim etmelisiniz' ? 'selected' : ''}>Bagaj tekrar teslim</option>
+            <option value="Terminal değişikliği / Pasaport kontrolü var" ${l.baggageRule === 'Terminal değişikliği / Pasaport kontrolü var' ? 'selected' : ''}>Terminal / Pasaport geçişi</option>
+          </select>
+        </div>
+      </div>
+    `).join('');
+
+    layoversContainerEl.querySelectorAll('[data-remove-layover]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.layovers.splice(Number(btn.dataset.removeLayover), 1);
+        renderLayovers();
+      });
+    });
+
+    layoversContainerEl.querySelectorAll('[data-layover-airport]').forEach((inp) => {
+      inp.addEventListener('input', () => {
+        const i = Number(inp.dataset.layoverAirport);
+        state.layovers[i].airport = inp.value;
+        const match = searchLocalAirports(inp.value)[0];
+        state.layovers[i].code = match ? match.code : '';
+        updateFlightRoutePreview();
+      });
+    });
+
+    layoversContainerEl.querySelectorAll('[data-layover-wait]').forEach((inp) => {
+      inp.addEventListener('input', () => {
+        state.layovers[Number(inp.dataset.layoverWait)].waitDuration = inp.value;
+        updateFlightRoutePreview();
+      });
+    });
+
+    layoversContainerEl.querySelectorAll('[data-layover-bag]').forEach((sel) => {
+      sel.addEventListener('change', () => {
+        state.layovers[Number(sel.dataset.layoverBag)].baggageRule = sel.value;
+      });
+    });
+
+    updateFlightRoutePreview();
+  }
+
+  addLayoverBtn.addEventListener('click', () => {
+    state.layovers.push({
+      airport: '',
+      code: '',
+      waitDuration: '2s 15dk',
+      baggageRule: 'Bagaj hedefe doğrudan aktarılır'
+    });
+    renderLayovers();
+  });
+
+  function setDepartureAirport(ap) {
+    state.detectedDeparture = ap;
+    if (ap) {
+      departureInputEl.value = `${ap.name} (${ap.code})`;
+      clearDepartureBtn.style.display = 'inline-block';
+    } else {
+      departureInputEl.value = '';
+      clearDepartureBtn.style.display = 'none';
+    }
+    departureListEl.classList.remove('open');
+    updateFlightRoutePreview();
+  }
+
+  departureInputEl.addEventListener('input', () => {
+    const val = departureInputEl.value.trim();
+    clearDepartureBtn.style.display = val ? 'inline-block' : 'none';
+    if (!val) {
+      state.detectedDeparture = null;
+      departureListEl.classList.remove('open');
+      updateFlightRoutePreview();
+      return;
+    }
+    const matches = searchLocalAirports(val, true);
+    state.detectedDeparture = matches[0] || null;
+    updateFlightRoutePreview();
+
+    if (!matches.length) {
+      departureListEl.classList.remove('open');
+      return;
+    }
+    departureListEl.innerHTML = matches.map((ap, i) => `
+      <button type="button" class="autocomplete-item" data-dep-idx="${i}" role="option">
+        <div>
+          <div style="font-size:13.5px; font-weight:700;">${escHtml(ap.name)}</div>
+          <div class="small-muted">${escHtml(ap.city)}, ${escHtml(ap.country)}</div>
+        </div>
+        <span class="autocomplete-code">${escHtml(ap.code)}</span>
+      </button>
+    `).join('');
+    departureListEl.classList.add('open');
+    departureListEl.querySelectorAll('.autocomplete-item').forEach((btn) => {
+      btn.addEventListener('click', () => setDepartureAirport(matches[Number(btn.dataset.depIdx)]));
+    });
+  });
+
+  clearDepartureBtn.addEventListener('click', () => setDepartureAirport(null));
+
+  document.getElementById('quick-departure-chips').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-dep-code]');
+    if (!btn) return;
+    const ap = (window.AIRPORTS_CATALOG || []).find((a) => a.code === btn.dataset.depCode);
+    if (ap) setDepartureAirport(ap);
+  });
 
   // Katalogdaki tüm ülkeler (Türkçe ad + havalimanı sayısı)
   const COUNTRY_LIST = (() => {
@@ -701,11 +914,12 @@
         : 'Havalimanı adı, şehir veya 3 harfli IATA kodu yazın';
       detectedPillEl.className = 'pill warning';
     }
+    updateFlightRoutePreview();
   }
 
-  function searchLocalAirports(rawQuery) {
+  function searchLocalAirports(rawQuery, ignoreCountryFilter = false) {
     const q = normalizeTR(rawQuery).trim();
-    const countryFilter = normalizeTR(state.selectedCountry || countryInputEl.value).trim();
+    const countryFilter = ignoreCountryFilter ? '' : normalizeTR(state.selectedCountry || countryInputEl.value).trim();
     const catalog = window.AIRPORTS_CATALOG || [];
 
     if (!q && countryFilter) {
@@ -894,6 +1108,7 @@
   // Dışarı tıklanınca öneri listelerini kapat
   document.addEventListener('click', (e) => {
     if (!e.target.closest('.autocomplete-wrap')) {
+      departureListEl.classList.remove('open');
       countryListEl.classList.remove('open');
       airportListEl.classList.remove('open');
       hotelListEl.classList.remove('open');
@@ -1641,72 +1856,325 @@
   });
 
   // =========================================================================
-  // MODÜL 3: ROTA, GEZİ VE YEME İÇME PLANLAYICI (LEAFLET HARİTA)
+  // MODÜL 3: ÇOKLU ÜLKE & GÜN PLANLAYICI, GEZİ ROTALARI VE KONAKLAMA ÖNERİLERİ
   // =========================================================================
-  function findRouteTemplate(cityText, dayNum) {
-    const q = cityText.toLowerCase();
-    let route = q.includes('paris')
+  state.countryStays = [{ country: 'İtalya', days: 3 }];
+  state.tripDays = [];
+  state.selectedTripDayIdx = 0;
+
+  const countryStaysListEl = document.getElementById('country-stays-list');
+  const tripDurationSummaryEl = document.getElementById('trip-duration-summary');
+
+  function renderCountryStaysEditor() {
+    const totalDays = state.countryStays.reduce((sum, s) => sum + (Number(s.days) || 1), 0);
+    tripDurationSummaryEl.textContent = `Toplam: ${totalDays} Gün • ${state.countryStays.length} Ülke`;
+
+    const countryOptions = [
+      'İtalya', 'Fransa', 'Japonya', 'İspanya', 'Birleşik Krallık',
+      'Almanya', 'Hollanda', 'Avusturya', 'Çekya', 'Macaristan',
+      'Yunanistan', 'İsviçre', 'Belçika', 'Portekiz', 'ABD', 'BAE', 'Güney Kore', 'Tayland'
+    ];
+
+    countryStaysListEl.innerHTML = state.countryStays.map((stay, idx) => `
+      <div class="country-stay-row">
+        <select class="select" data-stay-country="${idx}" style="padding:9px 10px; font-size:13.5px;">
+          ${countryOptions.map((c) => `<option value="${c}" ${stay.country === c ? 'selected' : ''}>${c}</option>`).join('')}
+          ${!countryOptions.includes(stay.country) ? `<option value="${escHtml(stay.country)}" selected>${escHtml(stay.country)}</option>` : ''}
+        </select>
+        <select class="select" data-stay-days="${idx}" style="padding:9px 8px; font-size:13.5px;">
+          ${[1, 2, 3, 4, 5, 6, 7, 8, 10, 14].map((d) => `<option value="${d}" ${Number(stay.days) === d ? 'selected' : ''}>${d} Gün</option>`).join('')}
+        </select>
+        <button type="button" class="remove-row-btn" data-remove-stay="${idx}" ${state.countryStays.length <= 1 ? 'disabled style="opacity:.35"' : ''} aria-label="Ülkeyi kaldır">×</button>
+      </div>
+    `).join('');
+
+    countryStaysListEl.querySelectorAll('[data-stay-country]').forEach((sel) => {
+      sel.addEventListener('change', () => {
+        const i = Number(sel.dataset.stayCountry);
+        state.countryStays[i].country = sel.value;
+        if (i === 0) {
+          const pack = window.COUNTRY_ITINERARY_PACKS?.[normalizeTR(sel.value)];
+          if (pack?.defaultCity) document.getElementById('route-city-input').value = pack.defaultCity;
+        }
+        renderCountryStaysEditor();
+      });
+    });
+
+    countryStaysListEl.querySelectorAll('[data-stay-days]').forEach((sel) => {
+      sel.addEventListener('change', () => {
+        const i = Number(sel.dataset.stayDays);
+        state.countryStays[i].days = Number(sel.value);
+        if (i === 0) {
+          const quickSel = document.getElementById('route-day-select');
+          if ([...quickSel.options].some((o) => Number(o.value) === Number(sel.value))) {
+            quickSel.value = sel.value;
+          }
+        }
+        renderCountryStaysEditor();
+      });
+    });
+
+    countryStaysListEl.querySelectorAll('[data-remove-stay]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (state.countryStays.length <= 1) return;
+        state.countryStays.splice(Number(btn.dataset.removeStay), 1);
+        renderCountryStaysEditor();
+      });
+    });
+  }
+
+  document.getElementById('add-country-stay-btn').addEventListener('click', () => {
+    const used = new Set(state.countryStays.map((s) => s.country));
+    const nextCountry = ['Fransa', 'İtalya', 'İspanya', 'Almanya', 'Japonya', 'Hollanda'].find((c) => !used.has(c)) || 'Fransa';
+    state.countryStays.push({ country: nextCountry, days: 2 });
+    renderCountryStaysEditor();
+  });
+
+  document.getElementById('route-day-select').addEventListener('change', (e) => {
+    if (state.countryStays.length) {
+      state.countryStays[0].days = Number(e.target.value);
+      renderCountryStaysEditor();
+    }
+  });
+
+  function getStayAreasForCountry(country, city) {
+    const pack = window.COUNTRY_ITINERARY_PACKS?.[normalizeTR(country)];
+    if (pack?.stayAreas) return pack.stayAreas;
+    return [
+      {
+        area: `${city} Tarihi Merkez`,
+        bestFor: 'İlk kez gidenler & yürüyerek gezme',
+        priceNote: '130 - 210 € / gece',
+        transit: 'Merkez Metro / Havalimanı Ekspres Hattı',
+        why: `Gezilecek yerlere yürüme mesafesi ve ${city} gece güvenliği yüksek.`
+      },
+      {
+        area: `${city} Merkez İstasyon Çevresi`,
+        bestFor: 'Bütçe dostu & havalimanı ulaşım kolaylığı',
+        priceNote: '85 - 140 € / gece',
+        transit: 'Havalimanı Treni + Ana Otobüs Hatları',
+        why: 'Valizle kolay ulaşım ve çevre şehirlere günübirlik tren avantajı.'
+      }
+    ];
+  }
+
+  function buildDayRouteForCountry(country, cityOverride, dayInCountry, globalDayNum, totalDaysInCountry) {
+    const normCountry = normalizeTR(country);
+    const pack = window.COUNTRY_ITINERARY_PACKS?.[normCountry];
+    const targetCity = cityOverride || pack?.defaultCity || country;
+
+    const baseTemplate = normCountry.includes('fransa') || normalizeTR(targetCity).includes('paris')
       ? structuredClone(window.TRAVEL_DB.routes.paris)
       : structuredClone(window.TRAVEL_DB.routes.roma);
-    route.dayNumber = Number(dayNum) || 1;
-    if (!q.includes('roma') && !q.includes('paris')) {
-      route.city = cityText;
-      route.title = `${cityText} Günlük Keşif Rotası (${route.dayNumber}. Gün)`;
+
+    let dayPlan = null;
+    if (dayInCountry === 1) {
+      dayPlan = {
+        ...baseTemplate,
+        city: targetCity,
+        country,
+        dayNumber: globalDayNum,
+        dayInCountry,
+        totalDaysInCountry,
+        title: `${targetCity} • ${dayInCountry}. Gün: Klasik İkonik Duraklar`
+      };
+    } else if (pack?.extraDays && pack.extraDays[dayInCountry - 2]) {
+      const extra = structuredClone(pack.extraDays[dayInCountry - 2]);
+      dayPlan = {
+        city: targetCity,
+        country,
+        dayNumber: globalDayNum,
+        dayInCountry,
+        totalDaysInCountry,
+        title: `${targetCity} • ${dayInCountry}. Gün: ${extra.title}`,
+        overview: extra.overview,
+        estimatedWalkingKm: extra.estimatedWalkingKm,
+        stops: extra.stops,
+        restaurants: baseTemplate.restaurants
+      };
+    } else {
+      const themeNames = [
+        'Yerel Mahalleler, Pazarlar & Gizli Sokaklar',
+        'Müzeler, Parklar & Gün Batımı Manzaraları',
+        'Çevre Kasaba / Günübirlik Kaçamak & Gastronomi',
+        'Alışveriş, Kahve Durakları & Serbest Keşif'
+      ];
+      const theme = themeNames[(dayInCountry - 2) % themeNames.length];
+      dayPlan = {
+        ...baseTemplate,
+        city: targetCity,
+        country,
+        dayNumber: globalDayNum,
+        dayInCountry,
+        totalDaysInCountry,
+        title: `${targetCity} • ${dayInCountry}. Gün: ${theme}`,
+        overview: `${country} (${targetCity}) seyahatinizin ${dayInCountry}. günü için daha sakin tempoda yerel yaşam, lezzet durakları ve keşif planı.`
+      };
     }
-    return route;
+
+    dayPlan.stayAreas = getStayAreasForCountry(country, targetCity);
+    dayPlan.recommendedHotels = getCatalogHotelsForCity(targetCity, country).slice(0, 2);
+    return dayPlan;
   }
 
   async function generateRoutePlan() {
-    const city = document.getElementById('route-city-input').value.trim();
-    const day = Number(document.getElementById('route-day-select').value);
+    const focusCity = document.getElementById('route-city-input').value.trim();
     const btn = document.getElementById('generate-route-btn');
-    if (!city) {
-      showToast('Lütfen bir şehir adı girin.');
+
+    if (!state.countryStays.length) {
+      showToast('Lütfen en az bir ülke ve gün sayısı seçin.');
       return;
     }
 
     btn.disabled = true;
-    btn.textContent = 'Rota ve Mekanlar Hazırlanıyor...';
+    btn.textContent = 'Çok Günlü Gezi & Konaklama Planı Hazırlanıyor...';
 
-    let route = findRouteTemplate(city, day);
-    route.id = 'rt_' + Date.now();
-    route.createdAt = new Date().toLocaleDateString('tr-TR');
+    const generatedDays = [];
+    let globalDay = 1;
 
-    const cfg = loadConfig();
-    if (cfg.llmKey && navigator.onLine) {
-      try {
-        const aiRoute = await requestLLMJson(
-          cfg,
-          `"${city}" şehri için ${day}. gün gezilecek 5 duraklı coğrafi olarak mantıklı sırayla Türkçe gezi rotası ve bu duraklara yakın 4 yerel yemek mekanı oluştur. Bilet gerektiren duraklara ticketGuide ekle.
-          Tam olarak şu JSON yapısını döndür: {"city":"","country":"","title":"","dayNumber":${day},"overview":"","estimatedWalkingKm":5.5,"stops":[{"orderIndex":1,"name":"","localName":"","category":"","shortDescription":"","visitDurationMinutes":60,"recommendedTimeSlot":"09:00 - 10:00","latitude":41.89,"longitude":12.49,"address":"","transitTipFromPrevious":"","ticketGuide":null}],"restaurants":[{"name":"","nearStopName":"","cuisineType":"","budgetTier":"Orta (₺₺)","tasteTags":["Yerel Klasik"],"openingHours":"12:00 - 22:00","priceRangeText":"15-25 EUR","signatureDishes":["Yemek 1"],"address":"","latitude":41.89,"longitude":12.49,"reservationTip":""}]}`
-        );
-        if (aiRoute && Array.isArray(aiRoute.stops) && aiRoute.stops.length > 0) {
-          route = { ...aiRoute, id: route.id, createdAt: route.createdAt };
+    for (let sIdx = 0; sIdx < state.countryStays.length; sIdx++) {
+      const stay = state.countryStays[sIdx];
+      const daysCount = Math.min(Math.max(Number(stay.days) || 1, 1), 14);
+      const cityForStay = sIdx === 0 && focusCity ? focusCity : (window.COUNTRY_ITINERARY_PACKS?.[normalizeTR(stay.country)]?.defaultCity || stay.country);
+
+      for (let d = 1; d <= daysCount; d++) {
+        let dayRoute = buildDayRouteForCountry(stay.country, cityForStay, d, globalDay, daysCount);
+
+        // İlk 3 gün için API anahtarı varsa LLM ile zenginleştir
+        const cfg = loadConfig();
+        if (cfg.llmKey && navigator.onLine && globalDay <= 3) {
+          try {
+            const aiRoute = await requestLLMJson(
+              cfg,
+              `"${cityForStay}, ${stay.country}" için toplam ${daysCount} günlük seyahatin ${d}. gününe özel (diğer günlerden farklı) 4-5 duraklı Türkçe gezi rotası, duraklar arası otobüs/metro hat numaraları ve 3 yerel yemek mekanı oluştur.
+              Tam olarak şu JSON yapısını döndür: {"city":"${cityForStay}","country":"${stay.country}","title":"","dayNumber":${globalDay},"overview":"","estimatedWalkingKm":5.5,"stops":[{"orderIndex":1,"name":"","localName":"","category":"","shortDescription":"","visitDurationMinutes":60,"recommendedTimeSlot":"09:00 - 10:00","latitude":41.89,"longitude":12.49,"address":"","transitTipFromPrevious":"Metro/Otobüs numarası + yürüyüş","ticketGuide":null}],"restaurants":[{"name":"","nearStopName":"","cuisineType":"","budgetTier":"Orta (₺₺)","tasteTags":["Yerel Klasik"],"openingHours":"12:00 - 22:00","priceRangeText":"15-25 EUR","signatureDishes":["Yemek 1"],"address":"","latitude":41.89,"longitude":12.49,"reservationTip":""}]}`
+            );
+            if (aiRoute && Array.isArray(aiRoute.stops) && aiRoute.stops.length > 0) {
+              dayRoute = {
+                ...dayRoute,
+                ...aiRoute,
+                dayNumber: globalDay,
+                dayInCountry: d,
+                totalDaysInCountry: daysCount,
+                stayAreas: dayRoute.stayAreas,
+                recommendedHotels: dayRoute.recommendedHotels
+              };
+            }
+          } catch (e) {
+            console.warn('LLM çok günlük rota hatası:', e);
+          }
         }
-      } catch (e) {
-        console.warn('LLM rota hatası, yerel şablon kullanıldı:', e);
+
+        generatedDays.push(dayRoute);
+        globalDay += 1;
       }
     }
 
-    state.currentRoute = route;
-    store.routes.unshift(route);
+    state.tripDays = generatedDays;
+    state.selectedTripDayIdx = 0;
+
+    const tripPackage = {
+      id: 'rt_' + Date.now(),
+      createdAt: new Date().toLocaleDateString('tr-TR'),
+      ...generatedDays[0],
+      tripDays: generatedDays,
+      countryStays: structuredClone(state.countryStays)
+    };
+
+    state.currentRoute = tripPackage;
+    store.routes.unshift(tripPackage);
     store.routes = store.routes.slice(0, 12);
     saveStore(store);
 
-    renderRoutePlan(route);
-    showToast('Günlük rota haritaya çizildi ve çevrimdışı kaydedildi!');
+    renderTripDayTabs();
+    renderRoutePlan(generatedDays[0]);
+    showToast(`${generatedDays.length} günlük gezi & konaklama planı çevrimdışı kaydedildi!`);
 
     btn.disabled = false;
-    btn.textContent = 'Günlük Rota ve Mekanları Hazırla';
+    btn.textContent = 'Seçilen Günlere Göre Gezi & Konaklama Planı Hazırla';
+  }
+
+  function renderTripDayTabs() {
+    const tabsEl = document.getElementById('trip-day-tabs');
+    if (!state.tripDays || state.tripDays.length <= 1) {
+      tabsEl.innerHTML = '';
+      return;
+    }
+
+    tabsEl.innerHTML = state.tripDays.map((day, idx) => `
+      <button type="button" class="day-tab-btn ${idx === state.selectedTripDayIdx ? 'active' : ''}" data-trip-day="${idx}">
+        <span>${day.dayNumber}. Gün</span>
+        <small>${escHtml(day.country || day.city)}</small>
+      </button>
+    `).join('');
+
+    tabsEl.querySelectorAll('[data-trip-day]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.selectedTripDayIdx = Number(btn.dataset.tripDay);
+        renderTripDayTabs();
+        renderRoutePlan(state.tripDays[state.selectedTripDayIdx]);
+      });
+    });
+  }
+
+  function renderStayRecommendations(route) {
+    const el = document.getElementById('route-stay-recommendations');
+    const areas = route.stayAreas || getStayAreasForCountry(route.country || '', route.city || '');
+    const hotels = route.recommendedHotels || getCatalogHotelsForCity(route.city || '', route.country || '').slice(0, 2);
+    const nights = route.totalDaysInCountry || 3;
+
+    el.innerHTML = `
+      <section class="card">
+        <div class="card-title-row">
+          <h3 class="card-title">Nerede Kalınır? (${escHtml(route.city)} • ${nights} Gün)</h3>
+          <span class="pill accent">Konaklama Önerisi</span>
+        </div>
+
+        ${areas.map((a) => `
+          <div style="padding:10px 12px; background:var(--bg-tertiary); border-radius:12px; margin-bottom:8px;">
+            <div style="display:flex; justify-content:space-between; gap:8px; align-items:center;">
+              <strong style="font-size:13.5px;">${escHtml(a.area)}</strong>
+              <span class="pill success">${escHtml(a.priceNote)}</span>
+            </div>
+            <div class="small-muted" style="margin-top:3px;"><strong>Kimler için:</strong> ${escHtml(a.bestFor)}</div>
+            <div class="small-muted" style="color:var(--primary); margin-top:2px;"><strong>Ulaşım:</strong> ${escHtml(a.transit)}</div>
+            <div class="small-muted" style="margin-top:2px;">${escHtml(a.why)}</div>
+          </div>
+        `).join('')}
+
+        ${hotels.length ? `
+          <div class="small-muted" style="font-weight:700; margin:10px 0 6px;">Öne Çıkan Puanlı Oteller:</div>
+          ${hotels.map((h) => `
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:9px 11px; border:1px solid var(--border-subtle); border-radius:11px; margin-bottom:6px;">
+              <div>
+                <strong style="font-size:13.5px;">${escHtml(h.name)}</strong>
+                <div class="small-muted">${escHtml(h.neighborhood)} • Puan: ${Number(h.rating).toFixed(1)} (${(h.reviewCount || 0).toLocaleString('tr-TR')} yorum)</div>
+                <div class="small-muted" style="color:var(--success); font-weight:600;">${h.nightlyPriceLocal} ${escHtml(h.currencyCode)}/gece • ${nights} gece ~${(h.nightlyPriceTRY * nights).toLocaleString('tr-TR')} ₺</div>
+              </div>
+              <button type="button" class="btn-secondary" style="font-size:12px;" data-use-stay-hotel="${escHtml(h.name + ', ' + h.address)}">Seç</button>
+            </div>
+          `).join('')}
+        ` : ''}
+      </section>
+    `;
+
+    el.querySelectorAll('[data-use-stay-hotel]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.getElementById('hotel-input').value = btn.dataset.useStayHotel;
+        showToast('Otel Varış Planlayıcı adresine aktarıldı!');
+      });
+    });
   }
 
   function renderRoutePlan(route) {
     document.getElementById('route-map-wrapper').style.display = 'flex';
+    state.activeDisplayRoute = route;
 
     document.getElementById('route-header-card').innerHTML = `
       <section class="card">
         <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
           <span class="pill">${route.dayNumber}. Gün</span>
+          ${route.country ? `<span class="pill">${escHtml(route.country)}</span>` : ''}
           <span class="pill accent">${route.estimatedWalkingKm} km yürüyüş</span>
           <span class="pill success">Çevrimdışı Kayıtlı</span>
         </div>
@@ -1714,6 +2182,8 @@
         <p class="muted" style="margin:6px 0 0;">${escHtml(route.overview)}</p>
       </section>
     `;
+
+    renderStayRecommendations(route);
 
     // Haritayı çiz (Leaflet)
     if (window.L) {
@@ -1781,7 +2251,7 @@
         </div>
         <p class="muted" style="margin:8px 0;">${escHtml(stop.shortDescription)}</p>
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-          <span class="small-muted">${escHtml(stop.transitTipFromPrevious)}</span>
+          <span class="small-muted" style="color:var(--primary); font-weight:600;">Ulaşım: ${escHtml(stop.transitTipFromPrevious)}</span>
           <a href="${appleMapsLink(stop.latitude, stop.longitude, stop.name)}" target="_blank" rel="noopener" class="btn-secondary">Apple Haritalar Tarifi ↗</a>
         </div>
         ${stop.ticketGuide ? `
@@ -1808,7 +2278,7 @@
   }
 
   function renderFilteredRestaurants() {
-    const route = state.currentRoute;
+    const route = state.activeDisplayRoute || state.currentRoute;
     const container = document.getElementById('route-restaurants-list');
     if (!route) return;
 
@@ -1855,6 +2325,10 @@
     document.querySelectorAll('#quick-city-chips .chip').forEach((c) => c.classList.remove('active'));
     btn.classList.add('active');
     document.getElementById('route-city-input').value = btn.dataset.city;
+    if (btn.dataset.country && state.countryStays.length) {
+      state.countryStays[0].country = btn.dataset.country;
+      renderCountryStaysEditor();
+    }
   });
 
   document.getElementById('budget-filter-chips').addEventListener('click', (e) => {
@@ -1887,6 +2361,10 @@
         document.getElementById('route-city-input').value = city;
         if (data.address?.country) {
           document.getElementById('assistant-country-input').value = data.address.country;
+          if (state.countryStays.length) {
+            state.countryStays[0].country = data.address.country;
+            renderCountryStaysEditor();
+          }
         }
         showToast(`Konum algılandı: ${city}`);
       } catch {
@@ -1895,6 +2373,7 @@
     }, () => showToast('Konum izni reddedildi.'));
   });
 
+  renderCountryStaysEditor();
   document.getElementById('generate-route-btn').addEventListener('click', generateRoutePlan);
 
   // =========================================================================
@@ -2110,7 +2589,7 @@
       container.innerHTML = store.routes.map((r, idx) => `
         <div class="card">
           <div style="display:flex; justify-content:space-between;">
-            <span class="pill">${r.dayNumber}. Gün • ${escHtml(r.city)}</span>
+            <span class="pill">${r.tripDays ? r.tripDays.length + ' Günlük Plan' : r.dayNumber + '. Gün'} • ${escHtml(r.city)}</span>
             <button class="btn-link" type="button" data-open-route="${idx}">Haritada Aç ›</button>
           </div>
           <strong style="display:block; margin-top:6px;">${escHtml(r.title)}</strong>
@@ -2119,8 +2598,12 @@
       `).join('');
       container.querySelectorAll('[data-open-route]').forEach((b) => {
         b.addEventListener('click', () => {
-          state.currentRoute = store.routes[Number(b.dataset.openRoute)];
-          renderRoutePlan(state.currentRoute);
+          const saved = store.routes[Number(b.dataset.openRoute)];
+          state.currentRoute = saved;
+          state.tripDays = saved.tripDays || [saved];
+          state.selectedTripDayIdx = 0;
+          renderTripDayTabs();
+          renderRoutePlan(state.tripDays[0]);
           switchTab('routes');
         });
       });
@@ -2213,11 +2696,22 @@
   }
   if (store.routes.length) {
     state.currentRoute = store.routes[0];
-    renderRoutePlan(state.currentRoute);
+    state.tripDays = store.routes[0].tripDays || [store.routes[0]];
+    state.selectedTripDayIdx = 0;
+    renderTripDayTabs();
+    renderRoutePlan(state.tripDays[0]);
   }
   renderChat();
 
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.serviceWorker.register('./sw.js')
+      .then(() => navigator.serviceWorker.ready)
+      .then(() => {
+        const lbl = document.getElementById('connection-status-label');
+        if (lbl && navigator.onLine) {
+          lbl.textContent = 'İnternetsiz Açılışa Hazır ✓ — Çevrimiçi';
+        }
+      })
+      .catch(() => {});
   }
 })();

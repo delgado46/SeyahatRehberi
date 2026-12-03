@@ -56,11 +56,36 @@
         </div>
 
         <div id="arrival-form-body">
+          <!-- KALKIŞ HAVALİMANI (İSTEĞE BAĞLI) -->
           <div style="display:flex; justify-content:space-between; align-items:center;">
-            <label class="field-label" for="country-input" style="margin-top:0;">İniş Yapılacak Ülke (İsteğe Bağlı)</label>
-            <button id="clear-country-btn" class="btn-link" type="button" style="font-size:11.5px; display:none;">Ülkeyi Temizle</button>
+            <label class="field-label" for="departure-airport-input" style="margin-top:0;">Uçağın Kalkış Noktası (İsteğe Bağlı)</label>
+            <button id="clear-departure-btn" class="btn-link" type="button" style="font-size:11.5px; display:none;">Temizle</button>
           </div>
           <div class="autocomplete-wrap">
+            <input id="departure-airport-input" class="input" type="text" value="" placeholder="Örn: İstanbul (IST), Sabiha Gökçen (SAW), Ankara (ESB)..." autocomplete="off" />
+            <div id="departure-suggestions" class="autocomplete-list" role="listbox" aria-label="Kalkış havalimanı önerileri"></div>
+          </div>
+          <div class="chips-scroll" style="margin-top:6px;" id="quick-departure-chips">
+            <button type="button" class="chip" data-dep-code="IST">İstanbul (IST)</button>
+            <button type="button" class="chip" data-dep-code="SAW">Sabiha Gökçen (SAW)</button>
+            <button type="button" class="chip" data-dep-code="ESB">Ankara (ESB)</button>
+            <button type="button" class="chip" data-dep-code="ADB">İzmir (ADB)</button>
+            <button type="button" class="chip" data-dep-code="AYT">Antalya (AYT)</button>
+          </div>
+
+          <!-- AKTARMA BİLGİLERİ (İSTEĞE BAĞLI) -->
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px;">
+            <label class="field-label" style="margin:0;">Aktarma Bilgileri (İsteğe Bağlı)</label>
+            <button id="add-layover-btn" class="btn-link" type="button" style="font-size:12px;">+ Aktarma Ekle</button>
+          </div>
+          <div id="layovers-container"></div>
+          <div id="flight-route-preview" class="flight-route-summary" style="display:none;"></div>
+
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px;">
+            <label class="field-label" for="country-input" style="margin:0;">İniş Yapılacak Ülke (İsteğe Bağlı)</label>
+            <button id="clear-country-btn" class="btn-link" type="button" style="font-size:11.5px; display:none;">Ülkeyi Temizle</button>
+          </div>
+          <div class="autocomplete-wrap" style="margin-top:6px;">
             <input id="country-input" class="input" type="text" value="" placeholder="Örn: İtalya, Almanya, Japonya, Fransa..." autocomplete="off" />
             <div id="country-suggestions" class="autocomplete-list" role="listbox" aria-label="Ülke önerileri"></div>
           </div>
@@ -81,6 +106,7 @@
             <button type="button" class="chip" data-code="HND" data-airport="Tokyo Haneda (HND)" data-dest="Shinjuku, Tokyo">Tokyo (HND)</button>
             <button type="button" class="chip" data-code="LHR" data-airport="Londra Heathrow (LHR)" data-dest="Soho, Londra">Londra (LHR)</button>
             <button type="button" class="chip" data-code="BCN" data-airport="Barselona El Prat (BCN)" data-dest="Eixample, Barselona">Barselona (BCN)</button>
+            <button type="button" class="chip" data-code="BER" data-airport="Berlin Brandenburg (BER)" data-dest="Alexanderplatz, Berlin">Berlin (BER)</button>
           </div>
 
           <label class="field-label" for="hotel-input">Otel veya Konaklama Adresi</label>
@@ -278,41 +304,57 @@
     <main id="tab-routes" class="tab-content">
       <section class="card">
         <div class="card-title-row">
-          <h2 class="card-title">Günlük Gezi & Lezzet Planlayıcı</h2>
+          <h2 class="card-title">Ülke, Gün ve Gezi Planlayıcı</h2>
           <button id="use-location-btn" class="btn-link" type="button">Konumumu Kullan</button>
         </div>
 
-        <div class="form-row">
+        <p class="small-muted" style="margin:-4px 0 8px;">
+          Hangi ülkede kaç gün kalacağınızı seçin; her gün için ayrı gezi rotası, ulaşım hatları ve kalınabilecek en iyi bölgeleri hazırlayalım.
+        </p>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:4px;">
+          <span id="trip-duration-summary" class="pill success">Toplam: 3 Gün • 1 Ülke</span>
+          <button id="add-country-stay-btn" class="btn-link" type="button">+ Başka Ülke Ekle</button>
+        </div>
+
+        <div id="country-stays-list"></div>
+
+        <div class="form-row" style="margin-top:8px;">
           <div>
-            <label class="field-label" for="route-city-input">Şehir</label>
-            <input id="route-city-input" class="input" type="text" value="Roma" placeholder="Örn: Roma, Paris" />
+            <label class="field-label" for="route-city-input">Odak Şehir (İsteğe Bağlı)</label>
+            <input id="route-city-input" class="input" type="text" value="Roma" placeholder="Örn: Roma, Paris, Tokyo" />
           </div>
           <div>
-            <label class="field-label" for="route-day-select">Gün</label>
+            <label class="field-label" for="route-day-select">Hızlı Gün Sayısı</label>
             <select id="route-day-select" class="select">
-              <option value="1">1. Gün</option>
-              <option value="2">2. Gün</option>
-              <option value="3">3. Gün</option>
-              <option value="4">4. Gün</option>
+              <option value="1">1 Gün</option>
+              <option value="2">2 Gün</option>
+              <option value="3" selected>3 Gün</option>
+              <option value="4">4 Gün</option>
+              <option value="5">5 Gün</option>
+              <option value="7">7 Gün</option>
             </select>
           </div>
         </div>
 
         <div class="chips-scroll" style="margin-top:10px" id="quick-city-chips">
-          <button type="button" class="chip active" data-city="Roma">Roma</button>
-          <button type="button" class="chip" data-city="Paris">Paris</button>
-          <button type="button" class="chip" data-city="Tokyo">Tokyo</button>
-          <button type="button" class="chip" data-city="Barselona">Barselona</button>
-          <button type="button" class="chip" data-city="Londra">Londra</button>
+          <button type="button" class="chip active" data-city="Roma" data-country="İtalya">İtalya / Roma</button>
+          <button type="button" class="chip" data-city="Paris" data-country="Fransa">Fransa / Paris</button>
+          <button type="button" class="chip" data-city="Tokyo" data-country="Japonya">Japonya / Tokyo</button>
+          <button type="button" class="chip" data-city="Barselona" data-country="İspanya">İspanya / Barselona</button>
+          <button type="button" class="chip" data-city="Londra" data-country="Birleşik Krallık">İngiltere / Londra</button>
+          <button type="button" class="chip" data-city="Berlin" data-country="Almanya">Almanya / Berlin</button>
         </div>
 
         <button id="generate-route-btn" class="btn-primary" style="margin-top:12px" type="button">
-          Günlük Rota ve Mekanları Hazırla
+          Seçilen Günlere Göre Gezi & Konaklama Planı Hazırla
         </button>
       </section>
 
       <div id="route-map-wrapper" style="display:none; flex-direction:column; gap:12px;">
+        <div id="trip-day-tabs" class="day-tabs-bar"></div>
         <div id="route-header-card"></div>
+        <div id="route-stay-recommendations"></div>
         <div id="route-map"></div>
         <div id="route-stops-list" style="display:flex; flex-direction:column; gap:12px;"></div>
 
