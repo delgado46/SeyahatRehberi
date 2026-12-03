@@ -225,17 +225,19 @@
       .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   }
 
-  function findArrivalTemplate(airportText, hotelText) {
-    const q = normalizeTR(airportText + ' ' + hotelText);
+  function findArrivalTemplate(airportText, hotelText, countryText = '') {
+    const q = normalizeTR(airportText + ' ' + hotelText + ' ' + countryText);
     const detected = state.detectedAirport;
     if (q.includes('paris') || q.includes('cdg') || q.includes('ory')) {
       const p = structuredClone(window.TRAVEL_DB.arrivals.paris);
       if (detected) { p.airportName = detected.name; p.airportCode = detected.code; }
+      if (countryText) p.country = countryText;
       return p;
     }
     if (q.includes('tokyo') || q.includes('haneda') || q.includes('narita') || q.includes('hnd') || q.includes('nrt')) {
       const t = structuredClone(window.TRAVEL_DB.arrivals.tokyo);
       if (detected) { t.airportName = detected.name; t.airportCode = detected.code; }
+      if (countryText) t.country = countryText;
       return t;
     }
     const base = structuredClone(window.TRAVEL_DB.arrivals.roma);
@@ -243,12 +245,13 @@
       base.airportName = detected ? detected.name : (airportText || base.airportName);
       base.airportCode = detected ? detected.code : 'INT';
       base.city = detected ? detected.city : (hotelText.split(',').pop().trim() || base.city);
-      base.country = detected ? detected.country : base.country;
+      base.country = countryText || (detected ? detected.country : base.country);
     }
     return base;
   }
 
   async function generateArrivalPlan() {
+    const countryInput = (document.getElementById('country-input')?.value || '').trim();
     const airportInput = document.getElementById('airport-input').value.trim();
     const hotelInput = document.getElementById('hotel-input').value.trim();
     const btn = document.getElementById('generate-arrival-btn');
@@ -261,17 +264,19 @@
     btn.disabled = true;
     btn.textContent = 'Varış Rehberi Hazırlanıyor...';
 
-    let plan = findArrivalTemplate(airportInput, hotelInput);
+    let plan = findArrivalTemplate(airportInput, hotelInput, countryInput);
     plan.destinationAddress = hotelInput;
+    if (countryInput) plan.country = countryInput;
     plan.id = 'arr_' + Date.now();
     plan.createdAt = new Date().toLocaleDateString('tr-TR');
 
     const cfg = loadConfig();
     if (cfg.llmKey && navigator.onLine) {
       try {
+        const countryContextStr = countryInput ? ` (${countryInput} ülkesinde)` : '';
         const aiPlan = await requestLLMJson(
           cfg,
-          `Sen yurt dışı seyahat uzmanısın. "${airportInput}" havalimanından "${hotelInput}" adresine uçaktan iniş anından kapıya kadar adım adım Türkçe varış rehberi ve karşılaştırmalı ulaşım seçenekleri (Tren, Metro, Otobüs, Havalimanı Servisi, Taksi, Araç Çağırma) + her biri için ayrıntılı bilet satın alma rehberi (Fiziksel Gişe, Bilet Otomatı, Resmi Mobil Uygulama, Resmi Web Sitesi, Temassız Kart) üret.
+          `Sen yurt dışı seyahat uzmanısın. "${airportInput}"${countryContextStr} havalimanından "${hotelInput}" adresine uçaktan iniş anından kapıya kadar adım adım Türkçe varış rehberi ve karşılaştırmalı ulaşım seçenekleri (Tren, Metro, Otobüs, Havalimanı Servisi, Taksi, Araç Çağırma) + her biri için ayrıntılı bilet satın alma rehberi (Fiziksel Gişe, Bilet Otomatı, Resmi Mobil Uygulama, Resmi Web Sitesi, Temassız Kart) üret.
           Tam olarak şu JSON yapısını döndür: {"airportName":"","airportCode":"","city":"","country":"","currencyCode":"","summary":"","steps":[{"stepNumber":1,"title":"","detail":"","estimatedMinutes":15,"tip":""}],"touristPasses":[{"name":"","durationText":"","priceText":"","savingsNote":"","whereToBuy":""}],"transportOptions":[{"mode":"Tren","providerName":"","routeLineName":"","estimatedMinutes":30,"estimatedCostLocal":12,"currencyCode":"EUR","estimatedCostTRY":450,"transfersCount":0,"operatingHours":"","luggageFriendliness":"","boardingPoint":"","notes":"","ticketGuide":{"title":"","category":"Havalimanı Ulaşımı","city":"","priceSummary":"","channels":[{"type":"Bilet Otomatı","name":"","instructions":"","url":""}],"touristPasses":[],"validationRules":"","insiderTips":[""]}}]}`
         );
         if (aiPlan && Array.isArray(aiPlan.transportOptions) && aiPlan.transportOptions.length > 0) {
@@ -523,7 +528,10 @@
     if (e.target.id === 'ticket-modal') e.target.classList.remove('open');
   });
 
-  // --- Havalimanı Yazarken Otomatik Tespit ve Tamamlama ---
+  // --- İsteğe Bağlı Ülke + Havalimanı Yazarken Otomatik Tespit ve Tamamlama ---
+  const countryInputEl = document.getElementById('country-input');
+  const countryListEl = document.getElementById('country-suggestions');
+  const clearCountryBtn = document.getElementById('clear-country-btn');
   const airportInputEl = document.getElementById('airport-input');
   const airportListEl = document.getElementById('airport-suggestions');
   const detectedPillEl = document.getElementById('detected-airport-pill');
@@ -533,7 +541,113 @@
   let airportRemoteTimer = null;
   let hotelRemoteTimer = null;
 
+  state.selectedCountry = '';
   state.detectedAirport = (window.AIRPORTS_CATALOG || [])[0] || null;
+
+  // Katalogdaki tüm ülkeler (Türkçe ad + havalimanı sayısı)
+  const COUNTRY_LIST = (() => {
+    const map = new Map();
+    for (const ap of (window.AIRPORTS_CATALOG || [])) {
+      const prev = map.get(ap.country) || { name: ap.country, count: 0, aliases: new Set() };
+      prev.count += 1;
+      (ap.aliases || '').split(' ').forEach((a) => { if (a) prev.aliases.add(a); });
+      map.set(ap.country, prev);
+    }
+    return [...map.values()].map((c) => ({
+      name: c.name,
+      count: c.count,
+      aliases: [...c.aliases].join(' ')
+    })).sort((a, b) => a.name.localeCompare(b.name, 'tr'));
+  })();
+
+  function updateClearCountryBtn() {
+    clearCountryBtn.style.display = countryInputEl.value.trim() ? 'inline-block' : 'none';
+  }
+
+  function applySelectedCountry(countryName, openAirportsDropdown = false) {
+    state.selectedCountry = countryName.trim();
+    countryInputEl.value = state.selectedCountry;
+    updateClearCountryBtn();
+    countryListEl.classList.remove('open');
+
+    const assistantCountryEl = document.getElementById('assistant-country-input');
+    if (assistantCountryEl && state.selectedCountry) {
+      assistantCountryEl.value = state.selectedCountry;
+    }
+
+    if (state.selectedCountry) {
+      const countryAirports = getAirportsForCountry(state.selectedCountry);
+      airportInputEl.placeholder = `${state.selectedCountry} havalimanı seçin veya yazın...`;
+      if (openAirportsDropdown && countryAirports.length) {
+        airportInputEl.value = '';
+        setDetectedAirport(countryAirports[0], false);
+        renderAirportSuggestions(countryAirports.slice(0, 7));
+      }
+    } else {
+      airportInputEl.placeholder = 'Örn: FCO, Roma, Charles de Gaulle, Münih...';
+    }
+  }
+
+  function getAirportsForCountry(countryName) {
+    const normCountry = normalizeTR(countryName);
+    if (!normCountry) return [];
+    return (window.AIRPORTS_CATALOG || []).filter((ap) =>
+      normalizeTR(ap.country).includes(normCountry) || normalizeTR(ap.aliases || '').includes(normCountry)
+    );
+  }
+
+  function searchCountries(rawQuery) {
+    const q = normalizeTR(rawQuery).trim();
+    if (!q) return COUNTRY_LIST.slice(0, 8);
+    return COUNTRY_LIST.filter((c) =>
+      normalizeTR(c.name).includes(q) || normalizeTR(c.aliases).includes(q)
+    ).sort((a, b) => {
+      const aStarts = normalizeTR(a.name).startsWith(q) ? 1 : 0;
+      const bStarts = normalizeTR(b.name).startsWith(q) ? 1 : 0;
+      return bStarts - aStarts;
+    }).slice(0, 7);
+  }
+
+  function renderCountrySuggestions(items) {
+    if (!items.length) {
+      countryListEl.classList.remove('open');
+      countryListEl.innerHTML = '';
+      return;
+    }
+    countryListEl.innerHTML = items.map((c, i) => `
+      <button type="button" class="autocomplete-item" data-country-idx="${i}" role="option">
+        <div>
+          <div style="font-size:13.5px; font-weight:700;">${escHtml(c.name)}</div>
+          <div class="small-muted">${c.count} havalimanı kayıtlı</div>
+        </div>
+        <span class="autocomplete-code">ÜLKE</span>
+      </button>
+    `).join('');
+    countryListEl.classList.add('open');
+
+    countryListEl.querySelectorAll('.autocomplete-item').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const chosen = items[Number(btn.dataset.countryIdx)];
+        if (chosen) applySelectedCountry(chosen.name, true);
+      });
+    });
+  }
+
+  countryInputEl.addEventListener('input', () => {
+    const val = countryInputEl.value.trim();
+    state.selectedCountry = val;
+    updateClearCountryBtn();
+    renderCountrySuggestions(searchCountries(val));
+  });
+
+  countryInputEl.addEventListener('focus', () => {
+    renderCountrySuggestions(searchCountries(countryInputEl.value));
+  });
+
+  clearCountryBtn.addEventListener('click', () => {
+    applySelectedCountry('', false);
+    airportListEl.classList.remove('open');
+  });
 
   function setDetectedAirport(airport, updateInputText = false) {
     state.detectedAirport = airport;
@@ -543,6 +657,11 @@
       detectedPillEl.style.display = 'inline-flex';
       if (updateInputText) {
         airportInputEl.value = `${airport.name} (${airport.code})`;
+        if (airport.country) {
+          state.selectedCountry = airport.country;
+          countryInputEl.value = airport.country;
+          updateClearCountryBtn();
+        }
       }
       hotelInputEl.placeholder = `Örn: ${airport.city} şehir merkezi veya otel adınız`;
       // Diğer sekmelerin şehir/ülke bağlamını da otomatik güncelle
@@ -551,15 +670,22 @@
       if (routeCityEl && airport.city) routeCityEl.value = airport.city;
       if (assistantCountryEl && airport.country) assistantCountryEl.value = airport.country;
     } else {
-      detectedPillEl.textContent = 'Havalimanı adı, şehir veya 3 harfli IATA kodu yazın';
+      detectedPillEl.textContent = state.selectedCountry
+        ? `${state.selectedCountry} içinden bir havalimanı yazın`
+        : 'Havalimanı adı, şehir veya 3 harfli IATA kodu yazın';
       detectedPillEl.className = 'pill warning';
     }
   }
 
   function searchLocalAirports(rawQuery) {
     const q = normalizeTR(rawQuery).trim();
-    if (!q) return [];
+    const countryFilter = normalizeTR(state.selectedCountry || countryInputEl.value).trim();
     const catalog = window.AIRPORTS_CATALOG || [];
+
+    if (!q && countryFilter) {
+      return getAirportsForCountry(countryFilter).slice(0, 7);
+    }
+    if (!q) return [];
 
     const scored = [];
     for (const ap of catalog) {
@@ -577,7 +703,13 @@
       else if (aliases.split(' ').some((a) => a.startsWith(q))) score = 75;
       else if (city.includes(q) || name.includes(q) || country.includes(q) || aliases.includes(q)) score = 60;
 
-      if (score > 0) scored.push({ ap, score });
+      if (score > 0) {
+        // Kullanıcı bir ülke girdiyse o ülkedeki havalimanlarını en üste taşı
+        if (countryFilter && (country.includes(countryFilter) || aliases.includes(countryFilter))) {
+          score += 50;
+        }
+        scored.push({ ap, score });
+      }
     }
 
     scored.sort((a, b) => b.score - a.score);
@@ -619,7 +751,9 @@
   async function searchRemoteAirports(query) {
     if (!navigator.onLine || query.trim().length < 3) return [];
     try {
-      const url = `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=5&accept-language=tr&q=${encodeURIComponent(query + ' airport')}`;
+      const countryBias = (state.selectedCountry || countryInputEl.value).trim();
+      const fullQ = countryBias ? `${query} ${countryBias} airport` : `${query} airport`;
+      const url = `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=5&accept-language=tr&q=${encodeURIComponent(fullQ)}`;
       const res = await fetch(url);
       if (!res.ok) return [];
       const rows = await res.json();
@@ -628,7 +762,7 @@
         .map((r) => {
           const shortName = (r.name || r.display_name.split(',')[0]).trim();
           const city = r.address?.city || r.address?.town || r.address?.state || shortName;
-          const country = r.address?.country || '';
+          const country = r.address?.country || countryBias || '';
           const iataMatch = (r.display_name || '').match(/\b([A-Z]{3})\b/);
           return {
             code: iataMatch ? iataMatch[1] : 'AIR',
@@ -645,8 +779,9 @@
   airportInputEl.addEventListener('input', () => {
     const val = airportInputEl.value.trim();
     if (!val) {
+      const countryAirports = getAirportsForCountry(state.selectedCountry || countryInputEl.value);
       setDetectedAirport(null, false);
-      renderAirportSuggestions([]);
+      renderAirportSuggestions(countryAirports.slice(0, 6));
       return;
     }
 
@@ -683,14 +818,11 @@
   });
 
   airportInputEl.addEventListener('focus', () => {
-    const val = airportInputEl.value.trim();
-    if (val) {
-      const matches = searchLocalAirports(val);
-      if (matches.length) renderAirportSuggestions(matches);
-    }
+    const matches = searchLocalAirports(airportInputEl.value.trim());
+    if (matches.length) renderAirportSuggestions(matches);
   });
 
-  // Konaklama adresi için tespit edilen şehre odaklı otomatik tamamlama
+  // Konaklama adresi için tespit edilen şehre/ülkeye odaklı otomatik tamamlama
   hotelInputEl.addEventListener('input', () => {
     const val = hotelInputEl.value.trim();
     clearTimeout(hotelRemoteTimer);
@@ -700,8 +832,10 @@
     }
     hotelRemoteTimer = setTimeout(async () => {
       try {
-        const cityBias = state.detectedAirport ? ` ${state.detectedAirport.city}` : '';
-        const url = `https://nominatim.openstreetmap.org/search?format=json&limit=4&accept-language=tr&q=${encodeURIComponent(val + cityBias)}`;
+        const locBias = state.detectedAirport
+          ? ` ${state.detectedAirport.city} ${state.detectedAirport.country}`
+          : (state.selectedCountry ? ` ${state.selectedCountry}` : '');
+        const url = `https://nominatim.openstreetmap.org/search?format=json&limit=4&accept-language=tr&q=${encodeURIComponent(val + locBias)}`;
         const res = await fetch(url);
         if (!res.ok) return;
         const rows = await res.json();
@@ -734,6 +868,7 @@
   // Dışarı tıklanınca öneri listelerini kapat
   document.addEventListener('click', (e) => {
     if (!e.target.closest('.autocomplete-wrap')) {
+      countryListEl.classList.remove('open');
       airportListEl.classList.remove('open');
       hotelListEl.classList.remove('open');
     }
@@ -750,6 +885,7 @@
     }
     hotelInputEl.value = btn.dataset.dest;
     airportListEl.classList.remove('open');
+    countryListEl.classList.remove('open');
   });
 
   document.getElementById('toggle-arrival-form-btn').addEventListener('click', () => {

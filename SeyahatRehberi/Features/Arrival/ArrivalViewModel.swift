@@ -18,6 +18,8 @@ final class ArrivalViewModel: NSObject {
         var displayLabel: String { "\(name) (\(code))" }
     }
 
+    var countryQuery: String = ""
+    var countrySuggestions: [String] = []
     var airportQuery: String = "Roma Fiumicino (FCO)"
     var detectedAirport: AirportSuggestion? = AirportSuggestion(code: "FCO", name: "Roma Fiumicino", city: "Roma", country: "İtalya", aliases: "rome italy")
     var airportSuggestions: [AirportSuggestion] = []
@@ -81,18 +83,54 @@ final class ArrivalViewModel: NSObject {
         .init(code: "SAW", name: "İstanbul Sabiha Gökçen", city: "İstanbul", country: "Türkiye", aliases: "istanbul turkey")
     ]
 
+    private static var builtInCountries: [String] {
+        Array(Set(builtInAirports.map(\.country))).sorted { $0.localizedCompare($1) == .orderedAscending }
+    }
+
     override init() {
         super.init()
         searchCompleter.delegate = self
         searchCompleter.resultTypes = [.address, .pointOfInterest]
     }
 
+    func updateCountryQuery(_ query: String) {
+        countryQuery = query
+        let normalized = Self.normalizeTR(query)
+        guard !normalized.isEmpty else {
+            countrySuggestions = []
+            return
+        }
+        countrySuggestions = Self.builtInCountries.filter { country in
+            Self.normalizeTR(country).contains(normalized)
+        }
+    }
+
+    func selectCountry(_ country: String) {
+        countryQuery = country
+        countrySuggestions = []
+        let normCountry = Self.normalizeTR(country)
+        let countryAirports = Self.builtInAirports.filter { Self.normalizeTR($0.country).contains(normCountry) }
+        if !countryAirports.isEmpty {
+            airportQuery = ""
+            detectedAirport = countryAirports.first
+            airportSuggestions = Array(countryAirports.prefix(6))
+        }
+    }
+
+    func clearCountry() {
+        countryQuery = ""
+        countrySuggestions = []
+    }
+
     func updateAirportQuery(_ query: String) {
         airportQuery = query
         let normalized = Self.normalizeTR(query)
+        let normCountry = Self.normalizeTR(countryQuery)
         guard !normalized.isEmpty else {
             detectedAirport = nil
-            airportSuggestions = []
+            airportSuggestions = normCountry.isEmpty
+                ? []
+                : Array(Self.builtInAirports.filter { Self.normalizeTR($0.country).contains(normCountry) }.prefix(6))
             return
         }
 
@@ -100,8 +138,10 @@ final class ArrivalViewModel: NSObject {
             let fields = Self.normalizeTR("\(ap.code) \(ap.name) \(ap.city) \(ap.country) \(ap.aliases)")
             return fields.contains(normalized)
         }.sorted { lhs, rhs in
-            let lCode = Self.normalizeTR(lhs.code) == normalized ? 2 : (Self.normalizeTR(lhs.city).hasPrefix(normalized) ? 1 : 0)
-            let rCode = Self.normalizeTR(rhs.code) == normalized ? 2 : (Self.normalizeTR(rhs.city).hasPrefix(normalized) ? 1 : 0)
+            let lCountryBoost = (!normCountry.isEmpty && Self.normalizeTR(lhs.country).contains(normCountry)) ? 10 : 0
+            let rCountryBoost = (!normCountry.isEmpty && Self.normalizeTR(rhs.country).contains(normCountry)) ? 10 : 0
+            let lCode = lCountryBoost + (Self.normalizeTR(lhs.code) == normalized ? 2 : (Self.normalizeTR(lhs.city).hasPrefix(normalized) ? 1 : 0))
+            let rCode = rCountryBoost + (Self.normalizeTR(rhs.code) == normalized ? 2 : (Self.normalizeTR(rhs.city).hasPrefix(normalized) ? 1 : 0))
             return lCode > rCode
         }
 
@@ -113,16 +153,18 @@ final class ArrivalViewModel: NSObject {
         // Yerel listede yeterli sonuç yoksa MapKit ile küresel havalimanı araması yap
         airportSearchTask?.cancel()
         if localMatches.count < 2 && query.count >= 3 {
+            let countryBias = countryQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+            let searchString = countryBias.isEmpty ? "\(query) airport" : "\(query) \(countryBias) airport"
             airportSearchTask = Task {
                 try? await Task.sleep(for: .milliseconds(320))
                 guard !Task.isCancelled else { return }
-                if let remotePlaces = try? await PlacesService.shared.searchPlaces(query: "\(query) airport") {
+                if let remotePlaces = try? await PlacesService.shared.searchPlaces(query: searchString) {
                     let mapped = remotePlaces.prefix(4).map { place in
                         AirportSuggestion(
                             code: "AIR",
                             name: place.name,
                             city: place.address.components(separatedBy: ",").first?.trimmingCharacters(in: .whitespaces) ?? place.name,
-                            country: place.address.components(separatedBy: ",").last?.trimmingCharacters(in: .whitespaces) ?? "",
+                            country: place.address.components(separatedBy: ",").last?.trimmingCharacters(in: .whitespaces) ?? countryBias,
                             aliases: ""
                         )
                     }
@@ -139,6 +181,10 @@ final class ArrivalViewModel: NSObject {
     func selectAirport(_ airport: AirportSuggestion) {
         detectedAirport = airport
         airportQuery = airport.displayLabel
+        if !airport.country.isEmpty {
+            countryQuery = airport.country
+            countrySuggestions = []
+        }
         airportSuggestions = []
     }
 
@@ -193,6 +239,7 @@ final class ArrivalViewModel: NSObject {
     }
 
     func generateGuide(modelContext: ModelContext, appState: AppState) async {
+        let trimmedCountry = countryQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedAirport = airportQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedDest = destinationAddress.trimmingCharacters(in: .whitespacesAndNewlines)
 
@@ -204,11 +251,15 @@ final class ArrivalViewModel: NSObject {
         isLoading = true
         errorMessage = nil
         saveConfirmationMessage = nil
+        countrySuggestions = []
+        airportSuggestions = []
         addressSuggestions = []
+
+        let combinedAirportQuery = trimmedCountry.isEmpty ? trimmedAirport : "\(trimmedAirport), \(trimmedCountry)"
 
         do {
             let dto = try await TravelGuideOrchestrator.shared.generateArrivalGuide(
-                airportQuery: trimmedAirport,
+                airportQuery: combinedAirportQuery,
                 destinationAddress: trimmedDest,
                 arrivalTime: arrivalTime,
                 passengerCount: passengerCount
@@ -219,7 +270,7 @@ final class ArrivalViewModel: NSObject {
 
             currentGuide = record
             appState.activeCityContext = record.city
-            appState.activeCountryContext = record.country
+            appState.activeCountryContext = trimmedCountry.isEmpty ? record.country : trimmedCountry
             saveConfirmationMessage = "Varış rehberi ve bilet bilgileri çevrimdışı erişim için cihaza kaydedildi."
         } catch {
             errorMessage = error.localizedDescription
@@ -230,6 +281,7 @@ final class ArrivalViewModel: NSObject {
 
     func loadSavedGuide(_ guide: ArrivalGuideRecord) {
         currentGuide = guide
+        countryQuery = guide.country
         airportQuery = "\(guide.airportName) (\(guide.airportCode))"
         destinationAddress = guide.destinationAddress
     }

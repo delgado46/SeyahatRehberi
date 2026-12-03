@@ -109,9 +109,56 @@ struct ArrivalGuideView: View {
 
                 if showPlannerForm {
                     VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            Text("İniş Yapılacak Ülke (İsteğe Bağlı)")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            if !viewModel.countryQuery.isEmpty {
+                                Button("Temizle") {
+                                    viewModel.clearCountry()
+                                }
+                                .font(.caption2.weight(.semibold))
+                            }
+                        }
+
+                        TextField(
+                            "Örn: İtalya, Almanya, Japonya, Fransa...",
+                            text: Binding(
+                                get: { viewModel.countryQuery },
+                                set: { viewModel.updateCountryQuery($0) }
+                            )
+                        )
+                        .textFieldStyle(.roundedBorder)
+
+                        if !viewModel.countrySuggestions.isEmpty {
+                            VStack(alignment: .leading, spacing: 0) {
+                                ForEach(viewModel.countrySuggestions.prefix(5), id: \.self) { country in
+                                    Button {
+                                        viewModel.selectCountry(country)
+                                    } label: {
+                                        HStack {
+                                            Text(country)
+                                                .font(.caption.weight(.semibold))
+                                                .foregroundStyle(.primary)
+                                            Spacer()
+                                            Image(systemName: "flag.fill")
+                                                .font(.caption2)
+                                                .foregroundStyle(AppTheme.primary)
+                                        }
+                                        .padding(.vertical, 8)
+                                        .padding(.horizontal, 10)
+                                    }
+                                    Divider()
+                                }
+                            }
+                            .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
+                        }
+
                         Text("İniş Yapılacak Havalimanı")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.secondary)
+                            .padding(.top, 2)
 
                         TextField(
                             "Örn: FCO, Roma, Charles de Gaulle, Münih...",

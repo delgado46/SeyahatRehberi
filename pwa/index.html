@@ -56,6 +56,15 @@
         </div>
 
         <div id="arrival-form-body">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <label class="field-label" for="country-input" style="margin-top:0;">İniş Yapılacak Ülke (İsteğe Bağlı)</label>
+            <button id="clear-country-btn" class="btn-link" type="button" style="font-size:11.5px; display:none;">Ülkeyi Temizle</button>
+          </div>
+          <div class="autocomplete-wrap">
+            <input id="country-input" class="input" type="text" value="" placeholder="Örn: İtalya, Almanya, Japonya, Fransa..." autocomplete="off" />
+            <div id="country-suggestions" class="autocomplete-list" role="listbox" aria-label="Ülke önerileri"></div>
+          </div>
+
           <label class="field-label" for="airport-input">İniş Yapılacak Havalimanı (Kod, Şehir veya Ad Yazın)</label>
           <div class="autocomplete-wrap">
             <input id="airport-input" class="input" type="text" value="Roma Fiumicino (FCO)" placeholder="Örn: FCO, Roma, Charles de Gaulle, Münih..." autocomplete="off" />
