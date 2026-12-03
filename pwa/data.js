@@ -1,0 +1,705 @@
+// Seyahat Rehberi — Yerleşik Çevrimdışı Türkçe Seyahat Veri Tabanı
+// LLM / Tavily API anahtarı girildiğinde canlı yapay zeka + web araması kullanılır;
+// anahtar yoksa veya internet kesilirse aşağıdaki doğrulanmış rehberler anında çalışır.
+
+window.TRAVEL_DB = {
+  arrivals: {
+    roma: {
+      airportName: "Roma Fiumicino Havalimanı",
+      airportCode: "FCO",
+      city: "Roma",
+      country: "İtalya",
+      currencyCode: "EUR",
+      summary: "Uçaktan inişten ortalama 35-45 dakika sonra pasaport ve bagajı geçip şehir merkezine hareket edebilirsiniz. En hızlı seçenek direkt Leonardo Express treni, en ucuz seçenek ise havalimanı otobüsüdür.",
+      steps: [
+        { stepNumber: 1, title: "Pasaport Kontrolü", detail: "Terminal 3 'All Passports / Non-EU' tabelalarını izleyin. Otel rezervasyonunuz ve dönüş biletiniz telefonunuzda çevrimdışı hazır olsun.", estimatedMinutes: 25, tip: "Öğle saatlerinde sıra uzayabilir; pasaportunuzu kılıfından çıkararak ilerleyin." },
+        { stepNumber: 2, title: "Bagaj Teslimi ve Gümrük", detail: "Uçuş ekranlarından bant numaranızı kontrol edin. Beyan edilecek ürününüz yoksa yeşil hattan (Nothing to Declare) çıkın.", estimatedMinutes: 15, tip: "Bagaj salonunda ücretsiz içme suyu sebilleri bulunur." },
+        { stepNumber: 3, title: "İnternet (eSIM) ve Nakit", detail: "Havalimanı döviz bürolarında makas yüksektir. Gerekirse yalnızca banka ATM'lerinden 'yerel para (EUR)' seçeneğiyle çekim yapın.", estimatedMinutes: 10, tip: "'Airport Free Wi-Fi' ağı ücretsizdir." },
+        { stepNumber: 4, title: "Ulaşım Peronuna Geçiş", detail: "Tren için 'Treni / Train' üst geçidini (5 dk), otobüsler için Terminal 3 dışındaki 12-15 nolu peronları, taksi için resmi 'TAXI' sırasını izleyin.", estimatedMinutes: 8, tip: "Terminal içinde taksi teklif eden korsan kişilere itibar etmeyin." },
+        { stepNumber: 5, title: "Konaklama Kapısına Varış", detail: "Roma Termini'den otelinize Metro A/B hattı, otobüs veya kısa bir yürüyüşle geçebilirsiniz.", estimatedMinutes: 15, tip: "Otel adresinin İtalyanca yazılışını kaydedin." }
+      ],
+      touristPasses: [
+        { name: "ATAC 48 / 72 Saat Şehir İçi Kartı", durationText: "48 veya 72 Saat", priceText: "12,50 € / 18 €", savingsNote: "Şehir içi metro, tramvay ve otobüslerde sınırsız kullanım (tek biniş 1,50 €).", whereToBuy: "Metro istasyonu ATAC otomatları veya MooneyGo uygulaması" },
+        { name: "Roma Pass 72 Saat", durationText: "72 Saat", priceText: "58,50 €", savingsNote: "Sınırsız şehir içi toplu taşıma + 2 müze ücretsiz (Havalimanı treni hariçtir).", whereToBuy: "Havalimanı Turist Bilgi Noktası (PIT) veya romapass.it" }
+      ],
+      transportOptions: [
+        {
+          mode: "Tren",
+          providerName: "Trenitalia",
+          routeLineName: "Leonardo Express (Direkt)",
+          estimatedMinutes: 32,
+          estimatedCostLocal: 14,
+          currencyCode: "EUR",
+          estimatedCostTRY: 530,
+          transfersCount: 0,
+          operatingHours: "06:08 - 23:23",
+          luggageFriendliness: "Çok Yüksek (geniş valiz rafları)",
+          boardingPoint: "Havalimanı Tren İstasyonu (Terminal 3 karşısı)",
+          notes: "Trafikten etkilenmez, her 15 dakikada bir kalkar ve duraksız Termini'ye ulaşır.",
+          ticketGuide: {
+            title: "Leonardo Express Havalimanı Treni",
+            category: "Havalimanı Ulaşımı",
+            city: "Roma",
+            priceSummary: "14 € (~530 ₺) • Tek yön",
+            channels: [
+              { type: "Bilet Otomatı", name: "Trenitalia Kırmızı/Yeşil Otomatlar", instructions: "İngilizce menüyü seçip 'Fiumicino Aeroporto → Roma Termini' hattını seçin. Temassız kart veya nakit geçerlidir." },
+              { type: "Resmi Mobil Uygulama", name: "Trenitalia Uygulaması", instructions: "Uçak iner inmez QR kodlu bilet alabilirsiniz; gişe sırası beklemezsiniz.", url: "https://www.trenitalia.com" },
+              { type: "Fiziksel Gişe", name: "Trenitalia Gişesi ve Tabacchi Büfeleri", instructions: "İstasyon girişindeki gişeden veya 'T' tabelalı büfelerden satın alabilirsiniz." },
+              { type: "Temassız Kart / Apple Pay", name: "Tap&Tap Turnike Geçişi", instructions: "Doğrudan Apple Pay veya temassız kartınızı turnikeye okutarak binebilirsiniz." }
+            ],
+            touristPasses: [
+              { name: "Roma Pass 72 Saat", durationText: "72 Saat", priceText: "58,50 €", savingsNote: "Şehir içi ulaşımı kapsar (Leonardo Express ayrıca alınır).", whereToBuy: "romapass.it" }
+            ],
+            validationRules: "Kağıt bilet aldıysanız trene binmeden önce perondaki yeşil/sarı cihazlara mutlaka okutun; aksi halde yüksek ceza kesilir.",
+            insiderTips: ["Dijital QR biletlerde ayrıca makine onayı gerekmez.", "Gidiş-dönüş birlikte almak zorunda değilsiniz, fiyat sabittir."]
+          }
+        },
+        {
+          mode: "Havalimanı Servisi",
+          providerName: "Terravision / SIT Bus",
+          routeLineName: "FCO → Roma Termini Ekspres Otobüs",
+          estimatedMinutes: 55,
+          estimatedCostLocal: 6,
+          currencyCode: "EUR",
+          estimatedCostTRY: 230,
+          transfersCount: 0,
+          operatingHours: "05:35 - 00:30",
+          luggageFriendliness: "Yüksek (valizler alt bagajda)",
+          boardingPoint: "Terminal 3 Dış Hatlar Çıkışı, Peron 14",
+          notes: "En ekonomik direkt seçenek. Online alımda 6 €, gişede 7 €'dur.",
+          ticketGuide: {
+            title: "Terravision Havalimanı Otobüsü",
+            category: "Havalimanı Ulaşımı",
+            city: "Roma",
+            priceSummary: "6 € (~230 ₺) • Online tek yön",
+            channels: [
+              { type: "Resmi Web Sitesi", name: "terravision.eu", instructions: "Online bileti alınca gelen QR kodu şoföre göstermeniz yeterlidir. Uçağınız rötar yaparsa sonraki sefere binebilirsiniz.", url: "https://www.terravision.eu" },
+              { type: "Fiziksel Gişe", name: "Terminal 3 Otobüs Peronu Gişesi", instructions: "Peron 14 yanındaki gişeden kartla veya nakit alınabilir." }
+            ],
+            touristPasses: [],
+            validationRules: "Telefondaki QR kodu binişte okutmanız yeterlidir.",
+            insiderTips: ["17:00-19:30 arası şehir trafiği nedeniyle yolculuk 70 dakikayı bulabilir."]
+          }
+        },
+        {
+          mode: "Metro",
+          providerName: "Trenitalia FL1 + ATAC Metro",
+          routeLineName: "Bölgesel Tren FL1 → Ostiense → Metro B",
+          estimatedMinutes: 50,
+          estimatedCostLocal: 9.5,
+          currencyCode: "EUR",
+          estimatedCostTRY: 360,
+          transfersCount: 1,
+          operatingHours: "05:57 - 23:27",
+          luggageFriendliness: "Orta (aktarma yürüyüşü var)",
+          boardingPoint: "Havalimanı Tren İstasyonu, FL1 Peronu",
+          notes: "Trastevere veya Kolezyum civarında kalıyorsanız Termini'ye uğramadan ekonomik ulaşım sağlar.",
+          ticketGuide: {
+            title: "FL1 Bölgesel Tren + Metro B Kombine",
+            category: "Havalimanı Ulaşımı",
+            city: "Roma",
+            priceSummary: "8 € (FL1) + 1,50 € (Metro) = 9,50 € (~360 ₺)",
+            channels: [
+              { type: "Bilet Otomatı", name: "Trenitalia + ATAC Otomatları", instructions: "FL1 treni için 8 € bilet alın, Ostiense aktarmasında Metro B turnikesinde Apple Pay / temassız kartla 1,50 € ödeyin." }
+            ],
+            touristPasses: [],
+            validationRules: "FL1 kağıt biletini binmeden önce peronda mutlaka onaylatın.",
+            insiderTips: ["Trastevere bölgesine gidiyorsanız doğrudan 'Roma Trastevere' durağında inebilirsiniz."]
+          }
+        },
+        {
+          mode: "Taksi",
+          providerName: "Roma Resmi Beyaz Taksi",
+          routeLineName: "Kapıdan Kapıya Sabit Tarife",
+          estimatedMinutes: 40,
+          estimatedCostLocal: 55,
+          currencyCode: "EUR",
+          estimatedCostTRY: 2090,
+          transfersCount: 0,
+          operatingHours: "7/24",
+          luggageFriendliness: "Çok Yüksek (doğrudan kapıya)",
+          boardingPoint: "Terminal 1 ve Terminal 3 Resmi Taksi Durağı",
+          notes: "Aurelian Surları içi (tarihi merkez) için resmi sabit 55 € tarife geçerlidir; 4 yolcu ve bagaj dahildir.",
+          ticketGuide: {
+            title: "Roma Resmi Havalimanı Taksisi",
+            category: "Havalimanı Ulaşımı",
+            city: "Roma",
+            priceSummary: "55 € (~2.090 ₺) • Sabit tarife",
+            channels: [
+              { type: "Fiziksel Gişe", name: "Resmi TAXI Durağı", instructions: "Sadece kapısında belediye arması bulunan resmi beyaz taksilere binin." },
+              { type: "Resmi Mobil Uygulama", name: "FreeNow / itTaxi", instructions: "Uygulama üzerinden resmi taksi çağırıp kartla güvenli ödeme yapabilirsiniz.", url: "https://www.free-now.com" }
+            ],
+            touristPasses: [],
+            validationRules: "Binmeden önce sabit 55 € tarifesini ve kartla ödeme yapacağınızı teyit edin.",
+            insiderTips: ["3-4 kişiyseniz kişi başı ücreti trene çok yaklaşır ve valizle kapıya kadar gidersiniz."]
+          }
+        },
+        {
+          mode: "Araç Çağırma",
+          providerName: "Uber Black / FreeNow",
+          routeLineName: "Uygulama Üzerinden Özel Araç",
+          estimatedMinutes: 38,
+          estimatedCostLocal: 68,
+          currencyCode: "EUR",
+          estimatedCostTRY: 2580,
+          transfersCount: 0,
+          operatingHours: "7/24",
+          luggageFriendliness: "Çok Yüksek",
+          boardingPoint: "Terminal 3 NCC / Pick-up Alanı",
+          notes: "İtalya'da Uber lisanslı siyah araçlarla çalışır; fiyat uygulama içinde önceden netleşir.",
+          ticketGuide: {
+            title: "Uber / FreeNow Havalimanı Transferi",
+            category: "Havalimanı Ulaşımı",
+            city: "Roma",
+            priceSummary: "65-75 € (~2.580 ₺)",
+            channels: [
+              { type: "Resmi Mobil Uygulama", name: "Uber veya FreeNow", instructions: "Bagaj teslimi sonrası uygulamadan 'FCO Terminal 3' seçerek araç çağırın." }
+            ],
+            touristPasses: [],
+            validationRules: "Plakayı kontrol ederek araca binin.",
+            insiderTips: ["Gece geç inişlerde güvenli ve şeffaf fiyatlı alternatiftir."]
+          }
+        }
+      ]
+    },
+    paris: {
+      airportName: "Paris Charles de Gaulle Havalimanı",
+      airportCode: "CDG",
+      city: "Paris",
+      country: "Fransa",
+      currencyCode: "EUR",
+      summary: "CDG'den Paris merkeze en hızlı ve hesaplı toplu taşıma RER B banliyö trenidir. Kalabalık aile veya bol valiz için sabit tarifeli resmi taksiler avantajlıdır.",
+      steps: [
+        { stepNumber: 1, title: "Pasaport ve Gümrük", detail: "Terminal 1 veya 2'de 'Tous Passeports' yönlendirmesini takip edin.", estimatedMinutes: 30, tip: "AB dışı pasaportlarda bekleme 20-40 dk sürebilir." },
+        { stepNumber: 2, title: "Bagaj ve Terminal Geçişi", detail: "Terminal 1'e indiyseniz ücretsiz CDGVAL treniyle RER B istasyonuna geçin.", estimatedMinutes: 15, tip: "CDGVAL 4 dakikada bir kalkar." },
+        { stepNumber: 3, title: "Bilet Alımı (Navigo / RER B)", detail: "Ile-de-France Mobilités veya Bonjour RATP uygulamasından doğrudan iPhone Apple Cüzdan'a bilet yükleyebilirsiniz.", estimatedMinutes: 8, tip: "Otomat kuyruğu beklemeden telefonla turnikeden geçebilirsiniz." },
+        { stepNumber: 4, title: "Şehir Merkezine Ulaşım", detail: "RER B ile Gare du Nord, Châtelet-Les Halles veya Saint-Michel duraklarına doğrudan inebilirsiniz.", estimatedMinutes: 35, tip: "Çantanızı ve telefonunuzu kapı kenarında güvende tutun." }
+      ],
+      touristPasses: [
+        { name: "Navigo Easy + Günlük Kart", durationText: "24 Saat", priceText: "12 € (Havalimanı hariç)", savingsNote: "Şehir içi metro/otobüs sınırsız. Havalimanı tek yön bileti 13 €'dur.", whereToBuy: "iPhone Apple Cüzdan / Bonjour RATP uygulaması" }
+      ],
+      transportOptions: [
+        {
+          mode: "Tren",
+          providerName: "RATP / SNCF",
+          routeLineName: "RER B Banliyö Treni",
+          estimatedMinutes: 35,
+          estimatedCostLocal: 13,
+          currencyCode: "EUR",
+          estimatedCostTRY: 495,
+          transfersCount: 0,
+          operatingHours: "04:56 - 23:56",
+          luggageFriendliness: "Orta (yoğun saatlerde kalabalık)",
+          boardingPoint: "Aéroport CDG 2 TGV / Terminal 3 İstasyonu",
+          notes: "En hızlı ve güvenilir raylı ulaşım; şehir içi metro aktarması fiyata dahildir.",
+          ticketGuide: {
+            title: "Paris Havalimanı RER B Bileti",
+            category: "Havalimanı Ulaşımı",
+            city: "Paris",
+            priceSummary: "13 € (~495 ₺) • Tek yön",
+            channels: [
+              { type: "Resmi Mobil Uygulama", name: "Bonjour RATP / Apple Cüzdan", instructions: "iPhone'da Apple Cüzdan → '+' → Ulaşım Kartı → Fransa (Navigo) seçerek anında havalimanı bileti yükleyin.", url: "https://www.bonjour-ratp.fr" },
+              { type: "Bilet Otomatı", name: "RATP Bilet Otomatları", instructions: "İngilizce dil seçip 'Airport Ticket' alın; temassız kart geçerlidir." }
+            ],
+            touristPasses: [],
+            validationRules: "Bileti çıkış turnikesinden geçene kadar saklayın; kontrol sık yapılır.",
+            insiderTips: ["Apple Cüzdan'a Navigo eklemek en zahmetsiz yöntemdir."]
+          }
+        },
+        {
+          mode: "Otobüs",
+          providerName: "RATP",
+          routeLineName: "RoissyBus (CDG → Opéra)",
+          estimatedMinutes: 65,
+          estimatedCostLocal: 13,
+          currencyCode: "EUR",
+          estimatedCostTRY: 495,
+          transfersCount: 0,
+          operatingHours: "06:00 - 00:30",
+          luggageFriendliness: "Yüksek",
+          boardingPoint: "Tüm Terminaller RoissyBus Durağı",
+          notes: "Doğrudan Paris Opéra meydanına gider; merdiven/aktarma derdi yoktur.",
+          ticketGuide: {
+            title: "RoissyBus Bileti",
+            category: "Havalimanı Ulaşımı",
+            city: "Paris",
+            priceSummary: "13 € (~495 ₺)",
+            channels: [
+              { type: "Resmi Mobil Uygulama", name: "Bonjour RATP", instructions: "Telefonunuza havalimanı otobüs bileti yükleyip okutabilirsiniz." },
+              { type: "Bilet Otomatı", name: "Durak Otomatı", instructions: "RoissyBus durağındaki mavi otomatlardan kartla alınabilir." }
+            ],
+            touristPasses: [],
+            validationRules: "Binişte cihazda okutun.",
+            insiderTips: ["Opéra çevresinde kalıyorsanız RER'den daha konforludur."]
+          }
+        },
+        {
+          mode: "Taksi",
+          providerName: "Resmi Paris Taksi",
+          routeLineName: "Sabit Tarife (Sağ / Sol Yaka)",
+          estimatedMinutes: 48,
+          estimatedCostLocal: 56,
+          currencyCode: "EUR",
+          estimatedCostTRY: 2130,
+          transfersCount: 0,
+          operatingHours: "7/24",
+          luggageFriendliness: "Çok Yüksek",
+          boardingPoint: "Resmi TAXI Çıkış Kapıları",
+          notes: "Sağ Yaka (Rive Droite) 56 €, Sol Yaka (Rive Gauche) 65 € sabit tarifedir.",
+          ticketGuide: {
+            title: "Paris Resmi Havalimanı Taksisi",
+            category: "Havalimanı Ulaşımı",
+            city: "Paris",
+            priceSummary: "56 € - 65 € (~2.130 ₺)",
+            channels: [
+              { type: "Fiziksel Gişe", name: "Resmi Taksi Sırası", instructions: "Sadece terminal dışındaki resmi 'TAXI' tabelalı sıradan binin." },
+              { type: "Resmi Mobil Uygulama", name: "G7 Taxi", instructions: "Paris'in resmi taksi uygulamasıdır.", url: "https://www.g7.fr" }
+            ],
+            touristPasses: [],
+            validationRules: "Bagaj için ekstra ücret yoktur.",
+            insiderTips: ["3-4 kişi için ekonomik ve rahattır."]
+          }
+        }
+      ]
+    },
+    tokyo: {
+      airportName: "Tokyo Haneda Havalimanı",
+      airportCode: "HND",
+      city: "Tokyo",
+      country: "Japonya",
+      currencyCode: "JPY",
+      summary: "Haneda şehir merkezine çok yakındır. iPhone Apple Cüzdan'a saniyeler içinde dijital Suica ekleyip Monorail veya Keikyu hattıyla 20-30 dakikada merkeze ulaşabilirsiniz.",
+      steps: [
+        { stepNumber: 1, title: "Visit Japan Web QR & Pasaport", detail: "Uçuş öncesi doldurduğunuz Visit Japan Web QR kodunu pasaport ve gümrükte okutun.", estimatedMinutes: 25, tip: "QR kodun ekran görüntüsünü çevrimdışı saklayın." },
+        { stepNumber: 2, title: "Apple Cüzdan'a Suica Ekleme", detail: "iPhone → Cüzdan → '+' → Ulaşım Kartı → Japonya → Suica seçip Apple Pay ile 2.000-3.000 JPY yükleyin.", estimatedMinutes: 3, tip: "Fiziksel kart aramanıza hiç gerek kalmaz!" },
+        { stepNumber: 3, title: "Tren / Monorail Binişi", detail: "Terminal 3 alt katından Tokyo Monorail (Hamamatsucho yönü) veya Keikyu Line (Shinagawa yönü) peronuna inin.", estimatedMinutes: 6, tip: "Tabelalar İngilizce ve renk kodludur." }
+      ],
+      touristPasses: [
+        { name: "Tokyo Subway Ticket (24/48/72 Saat)", durationText: "72 Saat", priceText: "1.500 ¥ (~350 ₺)", savingsNote: "Tokyo Metro + Toei hatlarında sınırsız yolculuk.", whereToBuy: "Haneda Terminal 3 Turist Danışma veya Klook" }
+      ],
+      transportOptions: [
+        {
+          mode: "Tren",
+          providerName: "Tokyo Monorail",
+          routeLineName: "Haneda → Hamamatsucho (Yamanote Aktarma)",
+          estimatedMinutes: 18,
+          estimatedCostLocal: 520,
+          currencyCode: "JPY",
+          estimatedCostTRY: 120,
+          transfersCount: 0,
+          operatingHours: "05:11 - 00:05",
+          luggageFriendliness: "Yüksek",
+          boardingPoint: "Terminal 3, 2. Kat Monorail Girişi",
+          notes: "En hızlı ve manzaralı seçenek; Hamamatsucho'da JR Yamanote çember hattına bağlanır.",
+          ticketGuide: {
+            title: "Tokyo Monorail & Suica Geçişi",
+            category: "Havalimanı Ulaşımı",
+            city: "Tokyo",
+            priceSummary: "520 ¥ (~120 ₺)",
+            channels: [
+              { type: "Temassız Kart / Apple Pay", name: "iPhone Apple Cüzdan (Suica / PASMO)", instructions: "Telefonu turnikeye yaklaştırın; Face ID bile gerekmeden Express Transit ile geçersiniz." },
+              { type: "Bilet Otomatı", name: "Monorail Bilet Otomatı", instructions: "İngilizce menüden tek yön 520 ¥ bilet alabilirsiniz." }
+            ],
+            touristPasses: [],
+            validationRules: "Hem girişte hem çıkışta aynı kartı/telefonu okutun.",
+            insiderTips: ["Japonya'da Suica/PASMO market ve içecek otomatlarında da geçer."]
+          }
+        },
+        {
+          mode: "Havalimanı Servisi",
+          providerName: "Airport Limousine Bus",
+          routeLineName: "Shinjuku / Shibuya / Tokyo Station Otobüsü",
+          estimatedMinutes: 45,
+          estimatedCostLocal: 1400,
+          currencyCode: "JPY",
+          estimatedCostTRY: 325,
+          transfersCount: 0,
+          operatingHours: "06:00 - 00:20",
+          luggageFriendliness: "Çok Yüksek (valizleri görevliler yerleştirir)",
+          boardingPoint: "Terminal 3 Geliş Katı Otobüs Gişesi",
+          notes: "Büyük valizlerle doğrudan büyük otellerin ve Shinjuku/Shibuya merkezinin önüne gider.",
+          ticketGuide: {
+            title: "Limousine Bus Bileti",
+            category: "Havalimanı Ulaşımı",
+            city: "Tokyo",
+            priceSummary: "1.400 ¥ (~325 ₺)",
+            channels: [
+              { type: "Fiziksel Gişe", name: "Turuncu Limousine Bus Gişesi", instructions: "Geliş salonundan çıkınca hemen karşınızda; kredi kartı geçerlidir." }
+            ],
+            touristPasses: [],
+            validationRules: "Biletteki saat ve peron numarasını takip edin.",
+            insiderTips: ["Aktarma yapmadan otel yakınına gitmek isteyenler için en konforlu seçenektir."]
+          }
+        },
+        {
+          mode: "Taksi",
+          providerName: "Tokyo Resmi Taksi / GO App",
+          routeLineName: "Sabit Bölge Tarifesi",
+          estimatedMinutes: 35,
+          estimatedCostLocal: 8500,
+          currencyCode: "JPY",
+          estimatedCostTRY: 1980,
+          transfersCount: 0,
+          operatingHours: "7/24",
+          luggageFriendliness: "Çok Yüksek",
+          boardingPoint: "Terminal 3 Taksi Durağı",
+          notes: "Arka kapılar şoför tarafından otomatik açılıp kapanır; elinizle kapatmayın.",
+          ticketGuide: {
+            title: "Tokyo Havalimanı Taksisi",
+            category: "Havalimanı Ulaşımı",
+            city: "Tokyo",
+            priceSummary: "7.500 - 9.500 ¥ (~1.980 ₺)",
+            channels: [
+              { type: "Resmi Mobil Uygulama", name: "GO / Uber Japan", instructions: "Uygulamadan çağırabilir veya duraktan binebilirsiniz. Kredi kartı ve Suica geçer." }
+            ],
+            touristPasses: [],
+            validationRules: "Japonya'da takside bahşiş verilmez.",
+            insiderTips: ["Otel adresini Japonca yazısıyla şoföre göstermek çok hızlandırır."]
+          }
+        }
+      ]
+    }
+  },
+
+  routes: {
+    roma: {
+      city: "Roma",
+      country: "İtalya",
+      title: "Roma Klasik Tarih & Lezzet Rotası (1. Gün)",
+      dayNumber: 1,
+      overview: "Antik Kolezyum'dan başlayıp tarihi meydanlar, sokak lezzetleri ve gün batımında Navona'ya uzanan, yürüyerek rahatça gezilebilecek verimli rota.",
+      estimatedWalkingKm: 5.8,
+      stops: [
+        {
+          orderIndex: 1,
+          name: "Kolezyum",
+          localName: "Colosseo",
+          category: "Tarihi Yapı",
+          shortDescription: "Antik Roma'nın simge amfitiyatrosu. Sabah erken saatlerde kalabalık artmadan gezmek idealdir.",
+          visitDurationMinutes: 90,
+          recommendedTimeSlot: "09:00 - 10:30",
+          latitude: 41.8902,
+          longitude: 12.4922,
+          address: "Piazza del Colosseo, 1",
+          transitTipFromPrevious: "Başlangıç noktası (Metro B 'Colosseo' çıkışı)",
+          ticketGuide: {
+            title: "Kolezyum + Roma Forumu + Palatino Kombine",
+            category: "Tarihi Alan & Müze",
+            city: "Roma",
+            priceSummary: "18 € (~685 ₺) • 24 Saat Geçerli",
+            channels: [
+              { type: "Resmi Web Sitesi", name: "ticketing.colosseo.it", instructions: "Biletler 30 gün önce saatlik kontenjanla açılır. Pasaporttaki ad-soyad ile birebir aynı girin.", url: "https://ticketing.colosseo.it" },
+              { type: "Fiziksel Gişe", name: "Piazza del Colosseo Gişesi", instructions: "Aynı gün sınırlı bilet satılır; 08:15 öncesi sırada olun." }
+            ],
+            touristPasses: [
+              { name: "Roma Pass 48/72 Saat", durationText: "48/72 Saat", priceText: "36,50 € / 58,50 €", savingsNote: "Kolezyum dahildir ancak online saat rezervasyonu gerekir.", whereToBuy: "romapass.it" }
+            ],
+            validationRules: "Girişte pasaport veya kimlik kontrolü zorunludur.",
+            insiderTips: ["Sokaktaki yüksek fiyatlı tur satıcılarından bilet almayın."]
+          }
+        },
+        {
+          orderIndex: 2,
+          name: "Roma Forumu ve Palatino",
+          localName: "Foro Romano",
+          category: "Arkeolojik Alan",
+          shortDescription: "İmparatorluğun kalbi olan antik tapınaklar ve senato kalıntıları. Kolezyum biletiyle giriş yapılır.",
+          visitDurationMinutes: 75,
+          recommendedTimeSlot: "10:45 - 12:00",
+          latitude: 41.8925,
+          longitude: 12.4853,
+          address: "Via della Salara Vecchia, 5/6",
+          transitTipFromPrevious: "Kolezyum'dan 4 dk yürüyüş",
+          ticketGuide: null
+        },
+        {
+          orderIndex: 3,
+          name: "Trevi Çeşmesi",
+          localName: "Fontana di Trevi",
+          category: "Meydan & Anıt",
+          shortDescription: "Barok sanatın en ünlü çeşmesi. Çevresinde geleneksel dondurmacılar ve espresso barları yer alır.",
+          visitDurationMinutes: 40,
+          recommendedTimeSlot: "13:30 - 14:10",
+          latitude: 41.9009,
+          longitude: 12.4833,
+          address: "Piazza di Trevi",
+          transitTipFromPrevious: "14 dk yürüyüş",
+          ticketGuide: null
+        },
+        {
+          orderIndex: 4,
+          name: "Pantheon",
+          localName: "Pantheon",
+          category: "Tarihi Yapı",
+          shortDescription: "2000 yıllık devasa kubbesiyle benzersiz mimarlık eseri.",
+          visitDurationMinutes: 50,
+          recommendedTimeSlot: "14:30 - 15:20",
+          latitude: 41.8986,
+          longitude: 12.4769,
+          address: "Piazza della Rotonda",
+          transitTipFromPrevious: "Trevi'den 8 dk yürüyüş",
+          ticketGuide: {
+            title: "Pantheon Giriş Bileti",
+            category: "Tarihi Yapı",
+            city: "Roma",
+            priceSummary: "5 € (~190 ₺)",
+            channels: [
+              { type: "Resmi Web Sitesi", name: "Musei Italiani Portalı", instructions: "Online saat seçerek sıra beklemeden girebilirsiniz.", url: "https://portale.museiitaliani.it" },
+              { type: "Fiziksel Gişe", name: "Meydan Gişesi", instructions: "Nakit sırası genelde kart sırasından hızlı ilerler." }
+            ],
+            touristPasses: [],
+            validationRules: "Omuz ve dizleri örten kıyafet kuralına uyun.",
+            insiderTips: ["Güneş tepedeyken kubbedeki açıklıktan inen ışık harika görünür."]
+          }
+        },
+        {
+          orderIndex: 5,
+          name: "Navona Meydanı",
+          localName: "Piazza Navona",
+          category: "Meydan",
+          shortDescription: "Bernini'nin Dört Nehir Çeşmesi, sokak sanatçıları ve akşam yemeği için harika ara sokak restoranları.",
+          visitDurationMinutes: 60,
+          recommendedTimeSlot: "16:00 - 17:00",
+          latitude: 41.8992,
+          longitude: 12.4731,
+          address: "Piazza Navona",
+          transitTipFromPrevious: "Pantheon'dan 5 dk yürüyüş",
+          ticketGuide: null
+        }
+      ],
+      restaurants: [
+        {
+          name: "La Taverna dei Fori Imperiali",
+          nearStopName: "Roma Forumu",
+          cuisineType: "Geleneksel Roma Mutfağı",
+          budgetTier: "Orta (₺₺)",
+          tasteTags: ["Yerel Klasik", "Vejetaryen"],
+          openingHours: "12:30 - 15:00, 19:30 - 22:30",
+          priceRangeText: "20 - 32 € / kişi",
+          signatureDishes: ["Cacio e Pepe", "Burrata'lı Ravioli", "Ev Yapımı Tiramisu"],
+          address: "Via della Madonna dei Monti, 9",
+          latitude: 41.8943,
+          longitude: 12.4889,
+          reservationTip: "Öğle ve akşam için 1 gün önce rezervasyon önerilir."
+        },
+        {
+          name: "Supplizio",
+          nearStopName: "Navona Meydanı",
+          cuisineType: "Roma Sokak Lezzetleri",
+          budgetTier: "Ekonomik (₺)",
+          tasteTags: ["Sokak Lezzeti", "Yerel Klasik", "Vejetaryen"],
+          openingHours: "11:30 - 21:30",
+          priceRangeText: "8 - 14 € / kişi",
+          signatureDishes: ["Klasik Mozzarella'lı Supplì", "Cacio e Pepe Supplì", "Tramezzini"],
+          address: "Via dei Banchi Vecchi, 143",
+          latitude: 41.8976,
+          longitude: 12.4682,
+          reservationTip: "Rezervasyon gerekmez, hızlı öğle atıştırmalığı için harika."
+        },
+        {
+          name: "Sant'Eustachio Il Caffè",
+          nearStopName: "Pantheon",
+          cuisineType: "Tarihi Kahve Evi",
+          budgetTier: "Ekonomik (₺)",
+          tasteTags: ["Kahve & Tatlı", "Helal Dostu", "Vejetaryen"],
+          openingHours: "07:30 - 22:00",
+          priceRangeText: "3 - 8 € / kişi",
+          signatureDishes: ["Gran Caffè (Özel Köpüklü Espresso)", "Cappuccino", "Taze Cornetto"],
+          address: "Piazza di S. Eustachio, 82",
+          latitude: 41.8981,
+          longitude: 12.4754,
+          reservationTip: "Bar başında ayakta içmek masada oturmaktan daha ekonomiktir."
+        },
+        {
+          name: "Ristorante Pierluigi",
+          nearStopName: "Navona Meydanı",
+          cuisineType: "Akdeniz & Deniz Ürünleri",
+          budgetTier: "Üst Segment (₺₺₺)",
+          tasteTags: ["Deniz Ürünleri", "Yerel Klasik"],
+          openingHours: "12:00 - 15:00, 19:00 - 23:30",
+          priceRangeText: "55 - 85 € / kişi",
+          signatureDishes: ["Deniz Ürünlü Linguine", "Izgara Levrek", "Limonlu Sorbe"],
+          address: "Piazza de' Ricci, 144",
+          latitude: 41.8964,
+          longitude: 12.4694,
+          reservationTip: "Akşam yemeği için birkaç gün önceden online rezervasyon yapın."
+        }
+      ]
+    },
+    paris: {
+      city: "Paris",
+      country: "Fransa",
+      title: "Paris Seine Kıyısı & İkonik Duraklar (1. Gün)",
+      dayNumber: 1,
+      overview: "Louvre'dan başlayıp Tuileries, Seine Nehri yürüyüşü ve gün batımında Eyfel Kulesi'ne uzanan kusursuz ilk gün rotası.",
+      estimatedWalkingKm: 6.2,
+      stops: [
+        {
+          orderIndex: 1,
+          name: "Louvre Müzesi",
+          localName: "Musée du Louvre",
+          category: "Müze",
+          shortDescription: "Dünyanın en büyük sanat müzesi; Mona Lisa ve Venüs heykeli için sabah ilk seans idealdir.",
+          visitDurationMinutes: 150,
+          recommendedTimeSlot: "09:00 - 11:30",
+          latitude: 48.8606,
+          longitude: 2.3376,
+          address: "Rue de Rivoli, 75001 Paris",
+          transitTipFromPrevious: "Başlangıç (Metro 1 'Palais Royal - Musée du Louvre')",
+          ticketGuide: {
+            title: "Louvre Müzesi Giriş Bileti",
+            category: "Müze",
+            city: "Paris",
+            priceSummary: "22 € (~835 ₺)",
+            channels: [
+              { type: "Resmi Web Sitesi", name: "ticketlouvre.fr", instructions: "Online saatli bilet şarttır; Carrousel yeraltı girişi piramit sırasından daha hızlıdır.", url: "https://www.ticketlouvre.fr" }
+            ],
+            touristPasses: [
+              { name: "Paris Museum Pass (2/4/6 Gün)", durationText: "48 Saat", priceText: "70 €", savingsNote: "Louvre, Orsay, Versay ve Zafer Takı dahil (online ücretsiz saat seçimi gerekir).", whereToBuy: "parismuseumpass.fr" }
+            ],
+            validationRules: "Saat aralığınızdan 15 dk önce sırada olun.",
+            insiderTips: ["Çarşamba ve Cuma akşamları 21:00'e kadar açıktır."]
+          }
+        },
+        {
+          orderIndex: 2,
+          name: "Tuileries Bahçesi & Concorde",
+          localName: "Jardin des Tuileries",
+          category: "Park & Meydan",
+          shortDescription: "Louvre'dan Champs-Élysées'ye uzanan tarihi kraliyet bahçeleri.",
+          visitDurationMinutes: 45,
+          recommendedTimeSlot: "11:45 - 12:30",
+          latitude: 48.8635,
+          longitude: 2.3275,
+          address: "Place de la Concorde",
+          transitTipFromPrevious: "Louvre'dan 5 dk yürüyüş",
+          ticketGuide: null
+        },
+        {
+          orderIndex: 3,
+          name: "Orsay Müzesi",
+          localName: "Musée d'Orsay",
+          category: "Müze",
+          shortDescription: "Eski tren garı içinde Monet, Van Gogh ve Renoir başyapıtları.",
+          visitDurationMinutes: 90,
+          recommendedTimeSlot: "14:00 - 15:30",
+          latitude: 48.8600,
+          longitude: 2.3266,
+          address: "Esplanade Valéry Giscard d'Estaing",
+          transitTipFromPrevious: "Seine köprüsünden 8 dk yürüyüş",
+          ticketGuide: {
+            title: "Musée d'Orsay Bileti",
+            category: "Müze",
+            city: "Paris",
+            priceSummary: "16 € (~610 ₺)",
+            channels: [
+              { type: "Resmi Web Sitesi", name: "billetterie.musee-orsay.fr", instructions: "Online rezervasyonla A kapısından hızlı geçiş yapabilirsiniz.", url: "https://billetterie.musee-orsay.fr" }
+            ],
+            touristPasses: [],
+            validationRules: "Pazartesi günleri kapalıdır.",
+            insiderTips: ["5. kattaki dev saat penceresinden harika Paris fotoğrafı çekebilirsiniz."]
+          }
+        },
+        {
+          orderIndex: 4,
+          name: "Eyfel Kulesi & Trocadéro",
+          localName: "Tour Eiffel",
+          category: "Anıt",
+          shortDescription: "Gün batımında Trocadéro'dan izlemek ve her saat başı parlayan ışıkları görmek unutulmazdır.",
+          visitDurationMinutes: 90,
+          recommendedTimeSlot: "17:00 - 18:30",
+          latitude: 48.8584,
+          longitude: 2.2945,
+          address: "Champ de Mars, 5 Av. Anatole France",
+          transitTipFromPrevious: "RER C (Musée d'Orsay → Champ de Mars) 10 dk",
+          ticketGuide: {
+            title: "Eyfel Kulesi Çıkış Bileti",
+            category: "Aktivite",
+            city: "Paris",
+            priceSummary: "22,60 € (2. Kat) / 35,30 € (Zirve)",
+            channels: [
+              { type: "Resmi Web Sitesi", name: "toureiffel.paris", instructions: "Biletler 60 gün önce açılır; zirve biletleri hızlı tükenir.", url: "https://www.toureiffel.paris" }
+            ],
+            touristPasses: [],
+            validationRules: "Büyük valiz ve cam şişe alınmaz.",
+            insiderTips: ["Merdiven + 2. kat bileti daha ekonomiktir ve sırası kısadır."]
+          }
+        }
+      ],
+      restaurants: [
+        {
+          name: "Bouillon Chartier",
+          nearStopName: "Louvre Müzesi",
+          cuisineType: "Tarihi Fransız Brasserie",
+          budgetTier: "Ekonomik (₺)",
+          tasteTags: ["Yerel Klasik", "Vejetaryen"],
+          openingHours: "11:30 - 00:00",
+          priceRangeText: "15 - 24 € / kişi",
+          signatureDishes: ["Fransız Soğan Çorbası", "Biftek & Patates", "Profiterol"],
+          address: "7 Rue du Faubourg Montmartre",
+          latitude: 48.8719,
+          longitude: 2.3431,
+          reservationTip: "Rezervasyon almaz, sıra hızlı ilerler."
+        },
+        {
+          name: "L'As du Fallafel",
+          nearStopName: "Louvre Müzesi",
+          cuisineType: "Sokak Lezzeti & Orta Doğu",
+          budgetTier: "Ekonomik (₺)",
+          tasteTags: ["Sokak Lezzeti", "Helal Dostu", "Vejetaryen"],
+          openingHours: "11:00 - 23:00 (Cumartesi kapalı)",
+          priceRangeText: "9 - 14 € / kişi",
+          signatureDishes: ["Özel Falafel Pita", "Kızarmış Patlıcanlı Sandviç"],
+          address: "34 Rue des Rosiers, Le Marais",
+          latitude: 48.8574,
+          longitude: 2.3591,
+          reservationTip: "Al-götür sırası çok hızlıdır."
+        },
+        {
+          name: "Café de Flore",
+          nearStopName: "Orsay Müzesi",
+          cuisineType: "İkonik Paris Kafesi",
+          budgetTier: "Orta (₺₺)",
+          tasteTags: ["Kahve & Tatlı", "Yerel Klasik"],
+          openingHours: "07:30 - 01:30",
+          priceRangeText: "14 - 28 € / kişi",
+          signatureDishes: ["Sıcak Çikolata (Chocolat Chaud)", "Taze Kruvasan", "Croque Monsieur"],
+          address: "172 Boulevard Saint-Germain",
+          latitude: 48.8540,
+          longitude: 2.3325,
+          reservationTip: "Sabah erken saatlerde terasta yer bulmak kolaydır."
+        }
+      ]
+    }
+  },
+
+  countryKnowledge: {
+    "italya": {
+      priz: "İtalya'da Tip C, F ve L (230V / 50Hz) prizler kullanılır. Türkiye'deki standart ince iki uçlu fişler çoğu prize doğrudan uyar; ancak 3 delikli eski Tip L prizler veya kalın topraklı laptop fişleri için küçük bir C/L adaptörü bulundurmanız faydalıdır.",
+      bahsis: "İtalya'da bahşiş zorunlu değildir. Restoran hesaplarında kişi başı 1,5–4 € arası 'Coperto' (kuver/ekmek ücreti) zaten yer alır. Çok memnun kalırsanız hesabı yuvarlamak veya %5 bırakmak yeterlidir.",
+      kurallar: "• Kilise ve bazilikalarda (Vatikan, Pantheon) omuz ve dizleri örten kıyafet zorunludur.\n• Kağıt tren/otobüs biletleri binmeden önce sarı/yeşil makinede onaylatılmalıdır.\n• Tarihi çeşmelerin kenarına oturmak veya ayak sokmak yüksek para cezasına tabidir.\n• Kafelerde bar başında ayakta içmek (al banco) masada oturmaktan yarı yarıya ucuzdur.",
+      guvenlik: "Genel olarak güvenlidir; ancak Roma Termini, Trevi Çeşmesi, Kolezyum metrosu ve Milano Duomo gibi kalabalık noktalarda yankesiciliğe dikkat edin. Çantanızı önde taşıyın. Acil durum tek numarası: **112**.",
+      vize: "Bordo (umuma mahsus) pasaportlu Türk vatandaşları için Schengen vizesi gereklidir; Yeşil (hususi) pasaportlular 180 gün içinde 90 güne kadar vizesiz girebilir. Pasaportun dönüş tarihinden sonra en az 3 ay geçerli olması gerekir.",
+      sim: "Türkiye'den çıkmadan eSIM (Airalo, Holafly, Roamless vb.) kurmak en pratik yoldur. Yerel hat isterseniz TIM veya Vodafone mağazalarında turist paketleri (~20-30 €) bulunur.",
+      odeme: "Kredi kartı ve Apple Pay neredeyse her yerde (kahve ve tek otobüs bileti dahil) geçerlidir. Küçük büfeler ve kuver için yanınızda 40-50 € nakit bulundurmanız yeterlidir."
+    },
+    "fransa": {
+      priz: "Fransa'da Tip C ve Tip E (230V) prizler kullanılır. Türkiye'deki neredeyse tüm şarj aletleri ve priz uçları adaptörsüz doğrudan uyumludur.",
+      bahsis: "Fransa'da yasal olarak '%15 servis (service compris)' menü fiyatlarına dahildir. Ekstra bahşiş zorunlu değildir; memnuniyet halinde 1-2 € veya %5 bırakılabilir.",
+      kurallar: "• Mağaza veya kafeye girerken mutlaka 'Bonjour' (gündüz) / 'Bonsoir' (akşam) demek görgü kuralıdır.\n• Metro biletinizi çıkışa kadar saklayın; kontrol sık yapılır.\n• Çeşme suyu ücretsizdir; restoranda ücretsiz sürahi su için 'Une carafe d'eau, s'il vous plaît' diyebilirsiniz.",
+      guvenlik: "Eyfel çevresi, Louvre önü ve RER B treninde imza toplayan veya bileklik takmaya çalışan kişilere karşı dikkatli olun. Acil durum: **112**.",
+      vize: "Bordo pasaport için Schengen vizesi gerekir; Yeşil pasaport 90 güne kadar vizesizdir.",
+      sim: "eSIM veya Orange Holiday Europe paketi tüm AB'de sorunsuz çalışır.",
+      odeme: "Apple Pay ve temassız kart her yerde yaygındır; fırınlarda bile 2 €'luk kruvasanı kartla alabilirsiniz."
+    },
+    "japonya": {
+      priz: "Japonya'da **Tip A** (iki düz yassı uç, 100V) priz kullanılır. Türkiye fişleri doğrudan uymaz; mutlaka Tip A adaptör getirin (telefon/laptop adaptörleri 100-240V desteklediği için voltaj dönüştürücü gerekmez).",
+      bahsis: "Japonya'da **bahşiş kesinlikle bırakılmaz**; masada para bırakırsanız garson unuttuğunuzu sanıp arkanızdan koşarak geri getirir.",
+      kurallar: "• Yürürken yemek yemek veya içecek içmek hoş karşılanmaz; aldığınız büfenin yanında tüketip çöpünü oraya bırakın.\n• Tren ve metroda telefonla konuşulmaz, telefon sessizde tutulur.\n• Sokaklarda çöp kutusu çok azdır; küçük bir çöp poşeti taşıyın.\n• Pasaportunuzu (vergisiz alışveriş ve polis kontrolü için) her zaman yanınızda bulundurun.",
+      guvenlik: "Dünyanın en güvenli ülkelerinden biridir. Acil polis: **110**, Ambulans/İtfaiye: **119**.",
+      vize: "Türk vatandaşları (Bordo ve Yeşil pasaport) 90 güne kadar turistik seyahatlerde **vizesiz** giriş yapabilir. Giriş öncesi Visit Japan Web formunu doldurmak işlemleri çok hızlandırır.",
+      sim: "eSIM (Ubigi / Airalo) veya havalimanından Pocket Wi-Fi kiralamak en pratik seçenektir.",
+      odeme: "Büyük şehirlerde kart ve Apple Cüzdan Suica çok yaygındır; ancak bazı geleneksel ramen dükkanları ve tapınaklar sadece nakit (JPY) kabul eder. 7-Eleven ATM'lerinden düşük komisyonla yen çekebilirsiniz."
+    }
+  }
+};

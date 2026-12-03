@@ -1,0 +1,1416 @@
+(() => {
+  'use strict';
+
+  const STORAGE_KEY = 'seyahat_rehberi_store_v1';
+  const CONFIG_KEY = 'seyahat_rehberi_api_cfg_v1';
+
+  const state = {
+    activeTab: 'arrival',
+    arrivalSort: 'recommended',
+    arrivalModeFilter: 'all',
+    currentArrival: null,
+    currentRoute: null,
+    budgetFilter: 'all',
+    tasteFilter: 'all',
+    savedCategory: 'arrivals',
+    ocrBlocks: [],
+    ocrView: 'overlay',
+    cameraStream: null,
+    cameraBlocks: [],
+    speechRecognition: null,
+    isListening: false,
+    audioEntries: [],
+    map: null,
+    mapLayers: []
+  };
+
+  // --- Yerel Depo (Çevrimdışı Kasa) ---
+  function loadStore() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+      return {
+        arrivals: parsed.arrivals || [],
+        tickets: parsed.tickets || [],
+        routes: parsed.routes || [],
+        translations: parsed.translations || [],
+        messages: parsed.messages || []
+      };
+    } catch {
+      return { arrivals: [], tickets: [], routes: [], translations: [], messages: [] };
+    }
+  }
+
+  function saveStore(store) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+  }
+
+  function loadConfig() {
+    try {
+      const cfg = JSON.parse(localStorage.getItem(CONFIG_KEY) || '{}');
+      return {
+        llmBaseUrl: cfg.llmBaseUrl || 'https://api.openai.com/v1',
+        llmModel: cfg.llmModel || 'gpt-4o-mini',
+        llmKey: cfg.llmKey || '',
+        tavilyKey: cfg.tavilyKey || ''
+      };
+    } catch {
+      return { llmBaseUrl: 'https://api.openai.com/v1', llmModel: 'gpt-4o-mini', llmKey: '', tavilyKey: '' };
+    }
+  }
+
+  let store = loadStore();
+
+  // --- Yardımcılar ---
+  function showToast(message) {
+    const toast = document.getElementById('toast');
+    toast.textContent = message;
+    toast.classList.add('show');
+    clearTimeout(toast._timer);
+    toast._timer = setTimeout(() => toast.classList.remove('show'), 2300);
+  }
+
+  function escHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function speakTurkish(text) {
+    if (!text || !('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = 'tr-TR';
+    utter.rate = 0.98;
+    window.speechSynthesis.speak(utter);
+  }
+
+  function appleMapsLink(lat, lng, name) {
+    return `https://maps.apple.com/?daddr=${lat},${lng}&q=${encodeURIComponent(name)}&dirflg=w`;
+  }
+
+  // --- Çeviri API (LLM varsa LLM, yoksa ücretsiz MyMemory + yerel sözlük) ---
+  async function translateToTurkish(text, sourceLang = 'auto') {
+    const clean = (text || '').trim();
+    if (!clean) return '';
+
+    const cfg = loadConfig();
+    if (cfg.llmKey && navigator.onLine) {
+      try {
+        const res = await fetch(`${cfg.llmBaseUrl.replace(/\/$/, '')}/chat/completions`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${cfg.llmKey}`
+          },
+          body: JSON.stringify({
+            model: cfg.llmModel,
+            temperature: 0.1,
+            messages: [
+              { role: 'system', content: 'Verilen yabancı metni yalnızca doğal ve akıcı Türkçeye çevir. Başka açıklama yazma.' },
+              { role: 'user', content: clean }
+            ]
+          })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const out = data.choices?.[0]?.message?.content?.trim();
+          if (out) return out;
+        }
+      } catch (e) {
+        console.warn('LLM çeviri hatası, yedek servise geçiliyor', e);
+      }
+    }
+
+    // Ücretsiz MyMemory çeviri API'si (anahtarsız çalışır)
+    if (navigator.onLine) {
+      try {
+        const langCode = sourceLang === 'auto' ? 'en' : sourceLang.split('-')[0];
+        const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(clean.slice(0, 480))}&langpair=${langCode}|tr`;
+        const res = await fetch(url);
+        if (res.ok) {
+          const json = await res.json();
+          const translated = json?.responseData?.translatedText;
+          if (translated && !translated.toLowerCase().includes('mymemory warning')) {
+            return translated;
+          }
+        }
+      } catch {}
+    }
+
+    // Çevrimdışı sözlük yedeği
+    const dict = {
+      exit: 'Çıkış', entrance: 'Giriş', ticket: 'Bilet', tickets: 'Biletler',
+      platform: 'Peron', train: 'Tren', metro: 'Metro', bus: 'Otobüs',
+      airport: 'Havalimanı', open: 'Açık', closed: 'Kapalı', menu: 'Menü',
+      push: 'İtiniz', pull: 'Çekiniz', water: 'Su', coffee: 'Kahve',
+      ausgang: 'Çıkış', uscita: 'Çıkış', sortie: 'Çıkış', salida: 'Çıkış'
+    };
+    return dict[clean.toLowerCase()] || `[Çevrimdışı] ${clean}`;
+  }
+
+  // --- Sekme Gezinmesi ---
+  const TAB_TITLES = {
+    arrival: 'Varış ve Ulaşım',
+    translation: 'Türkçeye Çeviri',
+    routes: 'Rota ve Keşfet',
+    assistant: 'Ülke Asistanı',
+    saved: 'Kaydedilenler'
+  };
+
+  function switchTab(tabName) {
+    state.activeTab = tabName;
+    document.getElementById('page-title').textContent = TAB_TITLES[tabName] || 'Seyahat Rehberi';
+
+    document.querySelectorAll('.tab-content').forEach((el) => {
+      el.classList.toggle('active', el.id === `tab-${tabName}`);
+    });
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.tab === tabName);
+    });
+
+    if (tabName !== 'translation') {
+      stopSpeechListening();
+      stopCamera();
+    }
+    if (tabName === 'routes' && state.map) {
+      setTimeout(() => state.map.invalidateSize(), 120);
+    }
+    if (tabName === 'saved') {
+      renderSavedItems();
+    }
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+
+  document.querySelectorAll('.tab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  });
+
+  // --- Çevrimiçi / Çevrimdışı Durum ---
+  function updateOnlineStatus() {
+    const online = navigator.onLine;
+    document.getElementById('offline-banner').classList.toggle('visible', !online);
+    const lbl = document.getElementById('connection-status-label');
+    if (lbl) {
+      lbl.textContent = online
+        ? 'Çevrimiçi — Veriler Cihazda Otomatik Saklanır'
+        : 'Çevrimdışı Mod — Kaydedilen Rehberler Hazır';
+    }
+  }
+  window.addEventListener('online', updateOnlineStatus);
+  window.addEventListener('offline', updateOnlineStatus);
+  updateOnlineStatus();
+
+  // --- iOS Ana Ekrana Ekleme Banner'ı ---
+  const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  const installBanner = document.getElementById('install-banner');
+  if (!isStandalone && !localStorage.getItem('dismissed_install_banner')) {
+    installBanner.classList.remove('hidden');
+  }
+  document.getElementById('dismiss-install-btn').addEventListener('click', () => {
+    installBanner.classList.add('hidden');
+    localStorage.setItem('dismissed_install_banner', '1');
+  });
+
+  // =========================================================================
+  // MODÜL 1: HAVALİMANINDAN KONAKLAMAYA VARIŞ REHBERİ + BİLET REHBERİ
+  // =========================================================================
+  function findArrivalTemplate(airportText, hotelText) {
+    const q = (airportText + ' ' + hotelText).toLowerCase();
+    if (q.includes('paris') || q.includes('cdg') || q.includes('orly')) {
+      return structuredClone(window.TRAVEL_DB.arrivals.paris);
+    }
+    if (q.includes('tokyo') || q.includes('haneda') || q.includes('narita') || q.includes('hnd')) {
+      return structuredClone(window.TRAVEL_DB.arrivals.tokyo);
+    }
+    const base = structuredClone(window.TRAVEL_DB.arrivals.roma);
+    if (!q.includes('roma') && !q.includes('fco')) {
+      base.airportName = airportText || base.airportName;
+      base.city = hotelText.split(',').pop().trim() || base.city;
+    }
+    return base;
+  }
+
+  async function generateArrivalPlan() {
+    const airportInput = document.getElementById('airport-input').value.trim();
+    const hotelInput = document.getElementById('hotel-input').value.trim();
+    const btn = document.getElementById('generate-arrival-btn');
+
+    if (!airportInput || !hotelInput) {
+      showToast('Lütfen havalimanı ve konaklama adresini girin.');
+      return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = 'Varış Rehberi Hazırlanıyor...';
+
+    let plan = findArrivalTemplate(airportInput, hotelInput);
+    plan.destinationAddress = hotelInput;
+    plan.id = 'arr_' + Date.now();
+    plan.createdAt = new Date().toLocaleDateString('tr-TR');
+
+    const cfg = loadConfig();
+    if (cfg.llmKey && navigator.onLine) {
+      try {
+        const aiPlan = await requestLLMJson(
+          cfg,
+          `Sen yurt dışı seyahat uzmanısın. "${airportInput}" havalimanından "${hotelInput}" adresine uçaktan iniş anından kapıya kadar adım adım Türkçe varış rehberi ve karşılaştırmalı ulaşım seçenekleri (Tren, Metro, Otobüs, Havalimanı Servisi, Taksi, Araç Çağırma) + her biri için ayrıntılı bilet satın alma rehberi (Fiziksel Gişe, Bilet Otomatı, Resmi Mobil Uygulama, Resmi Web Sitesi, Temassız Kart) üret.
+          Tam olarak şu JSON yapısını döndür: {"airportName":"","airportCode":"","city":"","country":"","currencyCode":"","summary":"","steps":[{"stepNumber":1,"title":"","detail":"","estimatedMinutes":15,"tip":""}],"touristPasses":[{"name":"","durationText":"","priceText":"","savingsNote":"","whereToBuy":""}],"transportOptions":[{"mode":"Tren","providerName":"","routeLineName":"","estimatedMinutes":30,"estimatedCostLocal":12,"currencyCode":"EUR","estimatedCostTRY":450,"transfersCount":0,"operatingHours":"","luggageFriendliness":"","boardingPoint":"","notes":"","ticketGuide":{"title":"","category":"Havalimanı Ulaşımı","city":"","priceSummary":"","channels":[{"type":"Bilet Otomatı","name":"","instructions":"","url":""}],"touristPasses":[],"validationRules":"","insiderTips":[""]}}]}`
+        );
+        if (aiPlan && Array.isArray(aiPlan.transportOptions) && aiPlan.transportOptions.length > 0) {
+          plan = { ...aiPlan, destinationAddress: hotelInput, id: plan.id, createdAt: plan.createdAt };
+        }
+      } catch (e) {
+        console.warn('LLM varış planı hatası, çevrimdışı şablon kullanıldı:', e);
+      }
+    }
+
+    state.currentArrival = plan;
+    store.arrivals.unshift(plan);
+    store.arrivals = store.arrivals.slice(0, 12);
+    saveStore(store);
+
+    renderArrivalPlan(plan);
+    document.getElementById('arrival-form-body').style.display = 'none';
+    document.getElementById('toggle-arrival-form-btn').textContent = 'Düzenle';
+    showToast('Varış rehberi çevrimdışı kaydedildi!');
+
+    btn.disabled = false;
+    btn.textContent = 'Adım Adım Varış Rehberi Oluştur';
+  }
+
+  function renderArrivalPlan(plan) {
+    const container = document.getElementById('arrival-results');
+    if (!plan) {
+      container.innerHTML = '';
+      return;
+    }
+
+    const opts = plan.transportOptions || [];
+    const cheapest = [...opts].sort((a, b) => a.estimatedCostTRY - b.estimatedCostTRY)[0];
+    const fastest = [...opts].sort((a, b) => a.estimatedMinutes - b.estimatedMinutes)[0];
+
+    let filtered = opts.filter((o) => state.arrivalModeFilter === 'all' || o.mode === state.arrivalModeFilter);
+    if (state.arrivalSort === 'cheapest') {
+      filtered.sort((a, b) => a.estimatedCostTRY - b.estimatedCostTRY);
+    } else if (state.arrivalSort === 'fastest') {
+      filtered.sort((a, b) => a.estimatedMinutes - b.estimatedMinutes);
+    } else {
+      filtered.sort((a, b) => (a.estimatedMinutes * 0.6 + a.estimatedCostTRY / 35) - (b.estimatedMinutes * 0.6 + b.estimatedCostTRY / 35));
+    }
+
+    const modes = ['all', ...new Set(opts.map((o) => o.mode))];
+
+    container.innerHTML = `
+      <section class="card">
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+          <span class="pill">${escHtml(plan.airportCode)}</span>
+          <span class="pill success">Çevrimdışı Hazır</span>
+        </div>
+        <h2 class="card-title">${escHtml(plan.airportName)} → ${escHtml(plan.destinationAddress)}</h2>
+        <p class="muted" style="margin:6px 0 0;">${escHtml(plan.summary)}</p>
+      </section>
+
+      ${cheapest && fastest ? `
+        <div class="compare-grid">
+          <div class="compare-box">
+            <span class="pill success" style="align-self:flex-start;">En Ucuz</span>
+            <strong>${escHtml(cheapest.mode)}</strong>
+            <div class="compare-price" style="color:var(--success)">${cheapest.estimatedCostLocal} ${escHtml(cheapest.currencyCode)} (~${Math.round(cheapest.estimatedCostTRY)} ₺)</div>
+            <div class="small-muted">${cheapest.estimatedMinutes} dk • ${escHtml(cheapest.providerName)}</div>
+          </div>
+          <div class="compare-box">
+            <span class="pill accent" style="align-self:flex-start;">En Hızlı</span>
+            <strong>${escHtml(fastest.mode)}</strong>
+            <div class="compare-price" style="color:var(--accent)">${fastest.estimatedMinutes} dakika</div>
+            <div class="small-muted">${fastest.estimatedCostLocal} ${escHtml(fastest.currencyCode)} (~${Math.round(fastest.estimatedCostTRY)} ₺)</div>
+          </div>
+        </div>
+      ` : ''}
+
+      <section class="card">
+        <h3 class="card-title" style="margin-bottom:8px;">Uçaktan Kapıya Adım Adım Süreç</h3>
+        ${(plan.steps || []).map((step) => `
+          <div class="step-item">
+            <div class="step-num">${step.stepNumber}</div>
+            <div style="flex:1">
+              <div style="display:flex; justify-content:space-between; gap:8px;">
+                <strong style="font-size:14px;">${escHtml(step.title)}</strong>
+                <span class="small-muted">~${step.estimatedMinutes} dk</span>
+              </div>
+              <div class="small-muted" style="margin-top:3px;">${escHtml(step.detail)}</div>
+              ${step.tip ? `<div class="step-tip">İpucu: ${escHtml(step.tip)}</div>` : ''}
+            </div>
+          </div>
+        `).join('')}
+      </section>
+
+      <h3 class="section-heading">Ulaşım Seçenekleri (${filtered.length})</h3>
+      <div class="segmented" id="arrival-sort-seg">
+        <button type="button" class="${state.arrivalSort === 'recommended' ? 'active' : ''}" data-sort="recommended">Önerilen</button>
+        <button type="button" class="${state.arrivalSort === 'cheapest' ? 'active' : ''}" data-sort="cheapest">En Ucuz</button>
+        <button type="button" class="${state.arrivalSort === 'fastest' ? 'active' : ''}" data-sort="fastest">En Hızlı</button>
+      </div>
+
+      <div class="chips-scroll" id="arrival-mode-chips">
+        ${modes.map((m) => `<button type="button" class="chip ${state.arrivalModeFilter === m ? 'active' : ''}" data-mode="${escHtml(m)}">${m === 'all' ? 'Tümü' : escHtml(m)}</button>`).join('')}
+      </div>
+
+      ${filtered.map((opt, idx) => `
+        <article class="card">
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:6px;">
+            <span class="pill">${escHtml(opt.mode)}</span>
+            ${cheapest && opt.routeLineName === cheapest.routeLineName ? '<span class="pill success">En Ucuz</span>' : ''}
+            ${fastest && opt.routeLineName === fastest.routeLineName ? '<span class="pill accent">En Hızlı</span>' : ''}
+          </div>
+          <h3 class="card-title">${escHtml(opt.routeLineName)}</h3>
+          <div class="small-muted">${escHtml(opt.providerName)}</div>
+
+          <div class="metrics-row">
+            <div class="metric-tile"><span>Süre</span><strong>${opt.estimatedMinutes} dk</strong></div>
+            <div class="metric-tile"><span>Ücret</span><strong>${opt.estimatedCostLocal} ${escHtml(opt.currencyCode)} (~${Math.round(opt.estimatedCostTRY)} ₺)</strong></div>
+            <div class="metric-tile"><span>Aktarma</span><strong>${opt.transfersCount === 0 ? 'Direkt' : opt.transfersCount + ' aktarma'}</strong></div>
+          </div>
+
+          <div class="small-muted"><strong>Biniş:</strong> ${escHtml(opt.boardingPoint)}</div>
+          <div class="small-muted"><strong>Saatler:</strong> ${escHtml(opt.operatingHours)} • <strong>Bagaj:</strong> ${escHtml(opt.luggageFriendliness)}</div>
+          <p class="muted" style="margin:8px 0 0;">${escHtml(opt.notes)}</p>
+
+          ${opt.ticketGuide ? `
+            <button type="button" class="ticket-teaser" data-ticket-idx="${idx}">
+              <div style="display:flex; justify-content:space-between; width:100%; align-items:center;">
+                <span style="font-size:12px; font-weight:700; color:var(--accent);">Bilet Satın Alma Rehberi</span>
+                <span style="font-size:12px; color:var(--accent);">Detay ›</span>
+              </div>
+              <strong style="font-size:14px;">${escHtml(opt.ticketGuide.title)}</strong>
+              <span class="small-muted">${escHtml(opt.ticketGuide.priceSummary)} • ${(opt.ticketGuide.channels || []).map((c) => c.type).join(' · ')}</span>
+            </button>
+          ` : ''}
+        </article>
+      `).join('')}
+
+      ${(plan.touristPasses || []).length ? `
+        <section class="card">
+          <h3 class="card-title" style="color:var(--success); margin-bottom:10px;">İndirimli Turist & Günlük Ulaşım Kartları</h3>
+          ${plan.touristPasses.map((p) => `
+            <div style="padding:10px; background:var(--bg-tertiary); border-radius:12px; margin-bottom:8px;">
+              <div style="display:flex; justify-content:space-between; gap:8px;">
+                <strong style="font-size:14px;">${escHtml(p.name)}</strong>
+                <span class="pill success">${escHtml(p.priceText)}</span>
+              </div>
+              <div class="small-muted" style="margin-top:4px;">${escHtml(p.durationText)} • ${escHtml(p.savingsNote)}</div>
+              <div class="small-muted" style="color:var(--primary); margin-top:4px;">Alım: ${escHtml(p.whereToBuy)}</div>
+            </div>
+          `).join('')}
+        </section>
+      ` : ''}
+    `;
+
+    container.querySelectorAll('#arrival-sort-seg button').forEach((b) => {
+      b.addEventListener('click', () => {
+        state.arrivalSort = b.dataset.sort;
+        renderArrivalPlan(plan);
+      });
+    });
+
+    container.querySelectorAll('#arrival-mode-chips button').forEach((b) => {
+      b.addEventListener('click', () => {
+        state.arrivalModeFilter = b.dataset.mode;
+        renderArrivalPlan(plan);
+      });
+    });
+
+    container.querySelectorAll('.ticket-teaser').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const option = filtered[Number(btn.dataset.ticketIdx)];
+        if (option?.ticketGuide) openTicketModal(option.ticketGuide);
+      });
+    });
+  }
+
+  // Bilet Satın Alma Rehberi Modalı
+  function openTicketModal(guide) {
+    const modal = document.getElementById('ticket-modal');
+    const body = document.getElementById('ticket-modal-body');
+    const isSaved = store.tickets.some((t) => t.title === guide.title);
+
+    body.innerHTML = `
+      <div class="card-title-row">
+        <div>
+          <span class="pill accent">${escHtml(guide.category || 'Bilet Rehberi')}</span>
+          <span class="pill">${escHtml(guide.city || '')}</span>
+        </div>
+        <button id="close-ticket-modal-btn" class="btn-link" type="button">Kapat</button>
+      </div>
+
+      <section class="card" style="margin-bottom:12px;">
+        <h2 class="card-title">${escHtml(guide.title)}</h2>
+        <div style="margin-top:6px; font-weight:700; color:var(--success);">${escHtml(guide.priceSummary)}</div>
+        <button id="bookmark-ticket-btn" class="btn-primary" style="margin-top:12px;" type="button">
+          ${isSaved ? 'Çevrimdışı Kasada Kayıtlı ✓' : 'Bilet Rehberini Çevrimdışı Kaydet'}
+        </button>
+      </section>
+
+      <h3 class="section-heading">Nereden ve Nasıl Alınır?</h3>
+      ${(guide.channels || []).map((ch) => `
+        <div class="card" style="margin-bottom:10px;">
+          <span class="pill">${escHtml(ch.type)}</span>
+          <h4 style="margin:6px 0 4px; font-size:15px;">${escHtml(ch.name)}</h4>
+          <p class="muted" style="margin:0;">${escHtml(ch.instructions)}</p>
+          ${ch.url ? `<a href="${escHtml(ch.url)}" target="_blank" rel="noopener" class="citation-link" style="margin-top:8px;">Resmi Sayfayı Aç ↗</a>` : ''}
+        </div>
+      `).join('')}
+
+      ${(guide.touristPasses || []).length ? `
+        <h3 class="section-heading">İndirimli Turist Kartları</h3>
+        ${guide.touristPasses.map((p) => `
+          <div class="card" style="margin-bottom:10px;">
+            <div style="display:flex; justify-content:space-between;">
+              <strong>${escHtml(p.name)}</strong>
+              <span class="pill success">${escHtml(p.priceText)}</span>
+            </div>
+            <p class="muted" style="margin:6px 0 4px;">${escHtml(p.savingsNote)}</p>
+            <div class="small-muted">Alım Noktası: ${escHtml(p.whereToBuy)}</div>
+          </div>
+        `).join('')}
+      ` : ''}
+
+      <div class="card" style="margin-bottom:10px;">
+        <strong style="color:var(--warning); font-size:14px;">Bilet Onaylama & Kural</strong>
+        <p class="muted" style="margin:6px 0 0;">${escHtml(guide.validationRules || 'Biniş veya giriş öncesi bileti okutunuz.')}</p>
+      </div>
+
+      ${(guide.insiderTips || []).length ? `
+        <div class="card">
+          <strong style="color:var(--primary); font-size:14px;">Pratik İpuçları</strong>
+          <ul style="margin:6px 0 0; padding-left:18px; color:var(--text-secondary); font-size:13px;">
+            ${guide.insiderTips.map((t) => `<li style="margin-bottom:4px;">${escHtml(t)}</li>`).join('')}
+          </ul>
+        </div>
+      ` : ''}
+    `;
+
+    modal.classList.add('open');
+    document.getElementById('close-ticket-modal-btn').addEventListener('click', () => modal.classList.remove('open'));
+    document.getElementById('bookmark-ticket-btn').addEventListener('click', () => {
+      if (!store.tickets.some((t) => t.title === guide.title)) {
+        store.tickets.unshift({ ...guide, id: 'tkt_' + Date.now() });
+        saveStore(store);
+      }
+      document.getElementById('bookmark-ticket-btn').textContent = 'Çevrimdışı Kasada Kayıtlı ✓';
+      showToast('Bilet rehberi çevrimdışı kaydedildi!');
+    });
+  }
+
+  document.getElementById('ticket-modal').addEventListener('click', (e) => {
+    if (e.target.id === 'ticket-modal') e.target.classList.remove('open');
+  });
+
+  document.getElementById('quick-airport-chips').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-airport]');
+    if (!btn) return;
+    document.getElementById('airport-input').value = btn.dataset.airport;
+    document.getElementById('hotel-input').value = btn.dataset.dest;
+  });
+
+  document.getElementById('toggle-arrival-form-btn').addEventListener('click', () => {
+    const body = document.getElementById('arrival-form-body');
+    const isHidden = body.style.display === 'none';
+    body.style.display = isHidden ? 'block' : 'none';
+    document.getElementById('toggle-arrival-form-btn').textContent = isHidden ? 'Gizle' : 'Düzenle';
+  });
+
+  document.getElementById('generate-arrival-btn').addEventListener('click', generateArrivalPlan);
+
+  // =========================================================================
+  // MODÜL 2: ÇEVİRİ (CANLI SES + EKRAN GÖRÜNTÜSÜ OCR + CANLI KAMERA)
+  // =========================================================================
+  document.querySelectorAll('[data-trans-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const mode = btn.dataset.transMode;
+      document.querySelectorAll('[data-trans-mode]').forEach((b) => b.classList.toggle('active', b === btn));
+      document.querySelectorAll('.trans-panel').forEach((panel) => {
+        panel.style.display = panel.id === `trans-panel-${mode}` ? 'flex' : 'none';
+      });
+      if (mode !== 'audio') stopSpeechListening();
+      if (mode !== 'camera') stopCamera();
+    });
+  });
+
+  // 2A. Canlı Dinleme (Web Speech API + Türkçe Çeviri + Sesli Okuma)
+  let speechDebounceTimer = null;
+  function stopSpeechListening() {
+    if (state.speechRecognition) {
+      try { state.speechRecognition.stop(); } catch {}
+      state.speechRecognition = null;
+    }
+    state.isListening = false;
+    const btn = document.getElementById('toggle-mic-btn');
+    if (btn) {
+      btn.textContent = 'Canlı Dinlemeyi Başlat';
+      btn.classList.remove('danger');
+    }
+  }
+
+  document.getElementById('toggle-mic-btn').addEventListener('click', () => {
+    if (state.isListening) {
+      stopSpeechListening();
+      return;
+    }
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      showToast('Bu tarayıcıda canlı mikrofon tanıma desteklenmiyor; alttaki metin kutusunu kullanabilirsiniz.');
+      return;
+    }
+
+    const lang = document.getElementById('speech-lang-select').value;
+    const recognition = new SpeechRec();
+    recognition.lang = lang;
+    recognition.interimResults = true;
+    recognition.continuous = true;
+
+    recognition.onresult = (event) => {
+      let transcript = '';
+      let isFinal = false;
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        transcript += event.results[i][0].transcript;
+        if (event.results[i].isFinal) isFinal = true;
+      }
+      document.getElementById('live-original-text').textContent = transcript;
+
+      clearTimeout(speechDebounceTimer);
+      speechDebounceTimer = setTimeout(async () => {
+        const translated = await translateToTurkish(transcript, lang);
+        document.getElementById('live-turkish-text').textContent = translated;
+        if (isFinal && translated) {
+          state.audioEntries.unshift({ original: transcript, translated, lang });
+          renderAudioHistory();
+          if (document.getElementById('auto-speak-tr').checked) {
+            speakTurkish(translated);
+          }
+        }
+      }, isFinal ? 50 : 450);
+    };
+
+    recognition.onerror = (ev) => {
+      showToast('Mikrofon dinleme hatası: ' + ev.error);
+      stopSpeechListening();
+    };
+
+    recognition.onend = () => {
+      if (state.isListening) stopSpeechListening();
+    };
+
+    try {
+      recognition.start();
+      state.speechRecognition = recognition;
+      state.isListening = true;
+      const btn = document.getElementById('toggle-mic-btn');
+      btn.textContent = 'Dinlemeyi Durdur';
+      btn.classList.add('danger');
+    } catch {
+      showToast('Mikrofon başlatılamadı.');
+    }
+  });
+
+  document.getElementById('speak-live-btn').addEventListener('click', () => {
+    speakTurkish(document.getElementById('live-turkish-text').textContent);
+  });
+
+  document.getElementById('quick-text-btn').addEventListener('click', async () => {
+    const input = document.getElementById('quick-text-input');
+    const txt = input.value.trim();
+    if (!txt) return;
+    const lang = document.getElementById('speech-lang-select').value;
+    document.getElementById('live-original-text').textContent = txt;
+    document.getElementById('live-turkish-text').textContent = 'Çevriliyor...';
+    const translated = await translateToTurkish(txt, lang);
+    document.getElementById('live-turkish-text').textContent = translated;
+    state.audioEntries.unshift({ original: txt, translated, lang });
+    renderAudioHistory();
+    if (document.getElementById('auto-speak-tr').checked) speakTurkish(translated);
+    input.value = '';
+  });
+
+  document.getElementById('save-live-trans-btn').addEventListener('click', () => {
+    const orig = document.getElementById('live-original-text').textContent;
+    const trans = document.getElementById('live-turkish-text').textContent;
+    if (!orig || orig.startsWith('Mikrofona dokunun')) return;
+    saveTranslationRecord('Canlı Ses', orig, trans);
+  });
+
+  function renderAudioHistory() {
+    const list = document.getElementById('audio-history-list');
+    list.innerHTML = state.audioEntries.slice(0, 8).map((item) => `
+      <div class="card">
+        <div class="small-muted">${escHtml(item.original)}</div>
+        <div style="font-weight:700; margin-top:4px;">${escHtml(item.translated)}</div>
+      </div>
+    `).join('');
+  }
+
+  function saveTranslationRecord(mode, original, translated) {
+    store.translations.unshift({
+      id: 'tr_' + Date.now(),
+      mode,
+      original,
+      translated,
+      createdAt: new Date().toLocaleDateString('tr-TR')
+    });
+    saveStore(store);
+    showToast('Çeviri çevrimdışı notlara kaydedildi!');
+  }
+
+  // Lazy load Tesseract.js only when user runs OCR or Camera Scan
+  let tesseractPromise = null;
+  function ensureTesseract() {
+    if (window.Tesseract) return Promise.resolve(window.Tesseract);
+    if (!tesseractPromise) {
+      tesseractPromise = new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+        script.onload = () => resolve(window.Tesseract);
+        script.onerror = () => reject(new Error('OCR motoru yüklenemedi.'));
+        document.head.appendChild(script);
+      });
+    }
+    return tesseractPromise;
+  }
+
+  async function runImageOCRAndTranslate(imageSource, naturalWidth, naturalHeight, statusEl) {
+    statusEl.textContent = 'OCR motoru hazırlanıyor ve metinler okunuyor...';
+    const Tesseract = await ensureTesseract();
+    const { data } = await Tesseract.recognize(imageSource, 'eng+ita+fra+deu+spa');
+    const lines = (data.lines || []).filter((l) => (l.text || '').trim().length >= 2 && l.confidence > 35);
+
+    if (!lines.length) {
+      statusEl.textContent = 'Görselde okunabilir metin bulunamadı. Daha net bir açı veya ışık deneyin.';
+      return [];
+    }
+
+    statusEl.textContent = `${lines.length} metin satırı bulundu, Türkçeye çevriliyor...`;
+    const blocks = [];
+    for (const line of lines.slice(0, 14)) {
+      const original = line.text.trim();
+      const translated = await translateToTurkish(original, 'auto');
+      blocks.push({
+        original,
+        translated,
+        xPct: (line.bbox.x0 / naturalWidth) * 100,
+        yPct: (line.bbox.y0 / naturalHeight) * 100,
+        wPct: Math.max(((line.bbox.x1 - line.bbox.x0) / naturalWidth) * 100, 16),
+        hPct: Math.max(((line.bbox.y1 - line.bbox.y0) / naturalHeight) * 100, 5)
+      });
+    }
+    statusEl.textContent = `${blocks.length} satır Türkçeye çevrildi.`;
+    return blocks;
+  }
+
+  function renderOverlayBoxes(layerEl, blocks) {
+    layerEl.innerHTML = blocks.map((b) => `
+      <div class="overlay-box" style="left:${b.xPct}%; top:${b.yPct}%; width:${b.wPct}%; min-height:${b.hPct}%;">
+        ${escHtml(b.translated)}
+      </div>
+    `).join('');
+  }
+
+  // 2B. Ekran Görüntüsü OCR
+  const screenshotInput = document.getElementById('screenshot-file-input');
+  document.getElementById('pick-screenshot-btn').addEventListener('click', () => screenshotInput.click());
+
+  screenshotInput.addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async (ev) => {
+      const img = document.getElementById('ocr-preview-img');
+      img.src = ev.target.result;
+      await new Promise((res) => { img.onload = res; });
+
+      document.getElementById('ocr-result-container').style.display = 'flex';
+      const statusEl = document.getElementById('ocr-status');
+      try {
+        const blocks = await runImageOCRAndTranslate(img, img.naturalWidth, img.naturalHeight, statusEl);
+        state.ocrBlocks = blocks;
+        renderOverlayBoxes(document.getElementById('ocr-overlay-layer'), blocks);
+        document.getElementById('ocr-text-list').innerHTML = blocks.map((b) => `
+          <div class="card">
+            <div class="small-muted">${escHtml(b.original)}</div>
+            <div style="font-weight:700; margin-top:4px;">${escHtml(b.translated)}</div>
+          </div>
+        `).join('');
+      } catch (err) {
+        statusEl.textContent = err.message;
+      }
+    };
+    reader.readAsDataURL(file);
+  });
+
+  document.querySelectorAll('[data-ocr-view]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const view = btn.dataset.ocrView;
+      document.querySelectorAll('[data-ocr-view]').forEach((b) => b.classList.toggle('active', b === btn));
+      document.getElementById('ocr-stage-wrapper').style.display = view === 'overlay' ? 'block' : 'none';
+      document.getElementById('ocr-text-list').style.display = view === 'list' ? 'flex' : 'none';
+    });
+  });
+
+  document.getElementById('copy-ocr-btn').addEventListener('click', () => {
+    const text = state.ocrBlocks.map((b) => b.translated).join('\n');
+    if (text && navigator.clipboard) {
+      navigator.clipboard.writeText(text);
+      showToast('Türkçe çeviri kopyalandı!');
+    }
+  });
+  document.getElementById('speak-ocr-btn').addEventListener('click', () => {
+    speakTurkish(state.ocrBlocks.map((b) => b.translated).join('. '));
+  });
+  document.getElementById('save-ocr-btn').addEventListener('click', () => {
+    if (!state.ocrBlocks.length) return;
+    saveTranslationRecord(
+      'Ekran Görüntüsü',
+      state.ocrBlocks.map((b) => b.original).join('\n'),
+      state.ocrBlocks.map((b) => b.translated).join('\n')
+    );
+  });
+
+  // 2C. Canlı Kamera Çevirisi
+  function stopCamera() {
+    if (state.cameraStream) {
+      state.cameraStream.getTracks().forEach((t) => t.stop());
+      state.cameraStream = null;
+    }
+    document.getElementById('start-camera-btn').style.display = 'inline-flex';
+    document.getElementById('scan-camera-btn').style.display = 'none';
+    document.getElementById('save-camera-btn').style.display = 'none';
+  }
+
+  document.getElementById('start-camera-btn').addEventListener('click', async () => {
+    const statusEl = document.getElementById('camera-status');
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' } },
+        audio: false
+      });
+      state.cameraStream = stream;
+      const video = document.getElementById('camera-video');
+      video.srcObject = stream;
+      document.getElementById('start-camera-btn').style.display = 'none';
+      document.getElementById('scan-camera-btn').style.display = 'inline-flex';
+      document.getElementById('save-camera-btn').style.display = 'inline-flex';
+      statusEl.textContent = 'Kamera açık. Tabela veya menüye tutup “Tara ve Çevir” butonuna basın.';
+    } catch {
+      statusEl.textContent = 'Kamera erişimi verilmedi veya cihaz desteklemiyor. iOS Safari ayarlarından kamera izni verebilirsiniz.';
+    }
+  });
+
+  document.getElementById('scan-camera-btn').addEventListener('click', async () => {
+    const video = document.getElementById('camera-video');
+    const canvas = document.getElementById('camera-canvas');
+    const statusEl = document.getElementById('camera-status');
+    if (!video.videoWidth) return;
+
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    try {
+      const blocks = await runImageOCRAndTranslate(canvas, canvas.width, canvas.height, statusEl);
+      state.cameraBlocks = blocks;
+      renderOverlayBoxes(document.getElementById('camera-overlay-layer'), blocks);
+    } catch (err) {
+      statusEl.textContent = err.message;
+    }
+  });
+
+  document.getElementById('save-camera-btn').addEventListener('click', () => {
+    if (!state.cameraBlocks.length) return;
+    saveTranslationRecord(
+      'Canlı Kamera',
+      state.cameraBlocks.map((b) => b.original).join('\n'),
+      state.cameraBlocks.map((b) => b.translated).join('\n')
+    );
+  });
+
+  // =========================================================================
+  // MODÜL 3: ROTA, GEZİ VE YEME İÇME PLANLAYICI (LEAFLET HARİTA)
+  // =========================================================================
+  function findRouteTemplate(cityText, dayNum) {
+    const q = cityText.toLowerCase();
+    let route = q.includes('paris')
+      ? structuredClone(window.TRAVEL_DB.routes.paris)
+      : structuredClone(window.TRAVEL_DB.routes.roma);
+    route.dayNumber = Number(dayNum) || 1;
+    if (!q.includes('roma') && !q.includes('paris')) {
+      route.city = cityText;
+      route.title = `${cityText} Günlük Keşif Rotası (${route.dayNumber}. Gün)`;
+    }
+    return route;
+  }
+
+  async function generateRoutePlan() {
+    const city = document.getElementById('route-city-input').value.trim();
+    const day = Number(document.getElementById('route-day-select').value);
+    const btn = document.getElementById('generate-route-btn');
+    if (!city) {
+      showToast('Lütfen bir şehir adı girin.');
+      return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = 'Rota ve Mekanlar Hazırlanıyor...';
+
+    let route = findRouteTemplate(city, day);
+    route.id = 'rt_' + Date.now();
+    route.createdAt = new Date().toLocaleDateString('tr-TR');
+
+    const cfg = loadConfig();
+    if (cfg.llmKey && navigator.onLine) {
+      try {
+        const aiRoute = await requestLLMJson(
+          cfg,
+          `"${city}" şehri için ${day}. gün gezilecek 5 duraklı coğrafi olarak mantıklı sırayla Türkçe gezi rotası ve bu duraklara yakın 4 yerel yemek mekanı oluştur. Bilet gerektiren duraklara ticketGuide ekle.
+          Tam olarak şu JSON yapısını döndür: {"city":"","country":"","title":"","dayNumber":${day},"overview":"","estimatedWalkingKm":5.5,"stops":[{"orderIndex":1,"name":"","localName":"","category":"","shortDescription":"","visitDurationMinutes":60,"recommendedTimeSlot":"09:00 - 10:00","latitude":41.89,"longitude":12.49,"address":"","transitTipFromPrevious":"","ticketGuide":null}],"restaurants":[{"name":"","nearStopName":"","cuisineType":"","budgetTier":"Orta (₺₺)","tasteTags":["Yerel Klasik"],"openingHours":"12:00 - 22:00","priceRangeText":"15-25 EUR","signatureDishes":["Yemek 1"],"address":"","latitude":41.89,"longitude":12.49,"reservationTip":""}]}`
+        );
+        if (aiRoute && Array.isArray(aiRoute.stops) && aiRoute.stops.length > 0) {
+          route = { ...aiRoute, id: route.id, createdAt: route.createdAt };
+        }
+      } catch (e) {
+        console.warn('LLM rota hatası, yerel şablon kullanıldı:', e);
+      }
+    }
+
+    state.currentRoute = route;
+    store.routes.unshift(route);
+    store.routes = store.routes.slice(0, 12);
+    saveStore(store);
+
+    renderRoutePlan(route);
+    showToast('Günlük rota haritaya çizildi ve çevrimdışı kaydedildi!');
+
+    btn.disabled = false;
+    btn.textContent = 'Günlük Rota ve Mekanları Hazırla';
+  }
+
+  function renderRoutePlan(route) {
+    document.getElementById('route-map-wrapper').style.display = 'flex';
+
+    document.getElementById('route-header-card').innerHTML = `
+      <section class="card">
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+          <span class="pill">${route.dayNumber}. Gün</span>
+          <span class="pill accent">${route.estimatedWalkingKm} km yürüyüş</span>
+          <span class="pill success">Çevrimdışı Kayıtlı</span>
+        </div>
+        <h2 class="card-title">${escHtml(route.title)}</h2>
+        <p class="muted" style="margin:6px 0 0;">${escHtml(route.overview)}</p>
+      </section>
+    `;
+
+    // Haritayı çiz (Leaflet)
+    if (window.L) {
+      if (!state.map) {
+        state.map = L.map('route-map', { zoomControl: true });
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; OpenStreetMap'
+        }).addTo(state.map);
+      }
+      state.mapLayers.forEach((l) => state.map.removeLayer(l));
+      state.mapLayers = [];
+
+      const coords = [];
+      (route.stops || []).forEach((stop) => {
+        const latlng = [stop.latitude, stop.longitude];
+        coords.push(latlng);
+        const icon = L.divIcon({
+          className: 'custom-stop-pin',
+          html: `<div style="width:28px;height:28px;border-radius:50%;background:#0F5FA6;color:#fff;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);">${stop.orderIndex}</div>`,
+          iconSize: [28, 28],
+          iconAnchor: [14, 14]
+        });
+        const marker = L.marker(latlng, { icon })
+          .bindPopup(`<strong>${stop.orderIndex}. ${escHtml(stop.name)}</strong><br/>${escHtml(stop.recommendedTimeSlot)}`)
+          .addTo(state.map);
+        state.mapLayers.push(marker);
+      });
+
+      (route.restaurants || []).forEach((rest) => {
+        const icon = L.divIcon({
+          className: 'custom-rest-pin',
+          html: `<div style="width:22px;height:22px;border-radius:50%;background:#E86A2C;color:#fff;font-weight:700;font-size:11px;display:flex;align-items:center;justify-content:center;border:2px solid #fff;">🍽</div>`,
+          iconSize: [22, 22],
+          iconAnchor: [11, 11]
+        });
+        const marker = L.marker([rest.latitude, rest.longitude], { icon })
+          .bindPopup(`<strong>${escHtml(rest.name)}</strong><br/>${escHtml(rest.priceRangeText)}`)
+          .addTo(state.map);
+        state.mapLayers.push(marker);
+      });
+
+      if (coords.length >= 2) {
+        const poly = L.polyline(coords, { color: '#0F5FA6', weight: 4, opacity: 0.85 }).addTo(state.map);
+        state.mapLayers.push(poly);
+        state.map.fitBounds(poly.getBounds(), { padding: [30, 30] });
+      } else if (coords.length === 1) {
+        state.map.setView(coords[0], 14);
+      }
+      setTimeout(() => state.map.invalidateSize(), 150);
+    }
+
+    // Duraklar
+    const stopsEl = document.getElementById('route-stops-list');
+    stopsEl.innerHTML = `<h3 class="section-heading">Sıralı Gezi Durakları (${route.stops.length})</h3>` + route.stops.map((stop, idx) => `
+      <article class="card">
+        <div style="display:flex; gap:10px; align-items:flex-start;">
+          <div class="step-num">${stop.orderIndex}</div>
+          <div style="flex:1">
+            <div style="display:flex; justify-content:space-between; gap:8px;">
+              <strong style="font-size:15px;">${escHtml(stop.name)}</strong>
+              <span class="small-muted" style="color:var(--primary); font-weight:600;">${escHtml(stop.recommendedTimeSlot)}</span>
+            </div>
+            <div class="small-muted">${escHtml(stop.localName)} • ${escHtml(stop.category)} • ~${stop.visitDurationMinutes} dk</div>
+          </div>
+        </div>
+        <p class="muted" style="margin:8px 0;">${escHtml(stop.shortDescription)}</p>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+          <span class="small-muted">${escHtml(stop.transitTipFromPrevious)}</span>
+          <a href="${appleMapsLink(stop.latitude, stop.longitude, stop.name)}" target="_blank" rel="noopener" class="btn-secondary">Apple Haritalar Tarifi ↗</a>
+        </div>
+        ${stop.ticketGuide ? `
+          <button type="button" class="ticket-teaser" data-stop-ticket="${idx}">
+            <div style="display:flex; justify-content:space-between; width:100%;">
+              <span style="font-size:12px; font-weight:700; color:var(--accent);">Bilet Satın Alma Rehberi</span>
+              <span style="font-size:12px; color:var(--accent);">Detay ›</span>
+            </div>
+            <strong style="font-size:14px;">${escHtml(stop.ticketGuide.title)}</strong>
+            <span class="small-muted">${escHtml(stop.ticketGuide.priceSummary)}</span>
+          </button>
+        ` : ''}
+      </article>
+    `).join('');
+
+    stopsEl.querySelectorAll('[data-stop-ticket]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const stop = route.stops[Number(btn.dataset.stopTicket)];
+        if (stop?.ticketGuide) openTicketModal(stop.ticketGuide);
+      });
+    });
+
+    renderFilteredRestaurants();
+  }
+
+  function renderFilteredRestaurants() {
+    const route = state.currentRoute;
+    const container = document.getElementById('route-restaurants-list');
+    if (!route) return;
+
+    const list = (route.restaurants || []).filter((r) => {
+      const okBudget = state.budgetFilter === 'all' || r.budgetTier === state.budgetFilter;
+      const okTaste = state.tasteFilter === 'all' || (r.tasteTags || []).includes(state.tasteFilter);
+      return okBudget && okTaste;
+    });
+
+    if (!list.length) {
+      container.innerHTML = '<div class="card muted">Bu filtre kombinasyonuna uygun mekan bulunamadı. Filtreyi genişletebilirsiniz.</div>';
+      return;
+    }
+
+    container.innerHTML = list.map((r) => `
+      <article class="card">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+          <div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:6px;">
+              <span class="pill success">${escHtml(r.budgetTier)}</span>
+              <span class="pill">Yakın: ${escHtml(r.nearStopName)}</span>
+            </div>
+            <h4 class="card-title">${escHtml(r.name)}</h4>
+            <div class="small-muted">${escHtml(r.cuisineType)}</div>
+          </div>
+          <a href="${appleMapsLink(r.latitude, r.longitude, r.name)}" target="_blank" rel="noopener" class="btn-secondary">Yol Tarifi</a>
+        </div>
+        <div style="display:flex; justify-content:space-between; margin:10px 0 6px; font-size:12.5px;">
+          <span class="muted">Saatler: ${escHtml(r.openingHours)}</span>
+          <strong style="color:var(--success)">${escHtml(r.priceRangeText)}</strong>
+        </div>
+        <div class="small-muted" style="font-weight:700;">Öne Çıkan Yemekler:</div>
+        <div class="dish-list">
+          ${(r.signatureDishes || []).map((d) => `<span class="pill accent">${escHtml(d)}</span>`).join('')}
+        </div>
+        ${r.reservationTip ? `<div class="small-muted" style="margin-top:8px;">İpucu: ${escHtml(r.reservationTip)}</div>` : ''}
+      </article>
+    `).join('');
+  }
+
+  document.getElementById('quick-city-chips').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-city]');
+    if (!btn) return;
+    document.querySelectorAll('#quick-city-chips .chip').forEach((c) => c.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('route-city-input').value = btn.dataset.city;
+  });
+
+  document.getElementById('budget-filter-chips').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-budget]');
+    if (!btn) return;
+    state.budgetFilter = btn.dataset.budget;
+    document.querySelectorAll('#budget-filter-chips .chip').forEach((c) => c.classList.toggle('accent-active', c === btn));
+    renderFilteredRestaurants();
+  });
+
+  document.getElementById('taste-filter-chips').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-taste]');
+    if (!btn) return;
+    state.tasteFilter = btn.dataset.taste;
+    document.querySelectorAll('#taste-filter-chips .chip').forEach((c) => c.classList.toggle('active', c === btn));
+    renderFilteredRestaurants();
+  });
+
+  document.getElementById('use-location-btn').addEventListener('click', () => {
+    if (!navigator.geolocation) {
+      showToast('Konum servisi desteklenmiyor.');
+      return;
+    }
+    showToast('Konumunuz alınıyor...');
+    navigator.geolocation.getCurrentPosition(async (pos) => {
+      try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${pos.coords.latitude}&lon=${pos.coords.longitude}&accept-language=tr`);
+        const data = await res.json();
+        const city = data.address?.city || data.address?.town || data.address?.state || 'Roma';
+        document.getElementById('route-city-input').value = city;
+        if (data.address?.country) {
+          document.getElementById('assistant-country-input').value = data.address.country;
+        }
+        showToast(`Konum algılandı: ${city}`);
+      } catch {
+        showToast('Şehir adı çözümlenemedi.');
+      }
+    }, () => showToast('Konum izni reddedildi.'));
+  });
+
+  document.getElementById('generate-route-btn').addEventListener('click', generateRoutePlan);
+
+  // =========================================================================
+  // MODÜL 4: ÜLKE ARAŞTIRMA VE SORU-CEVAP ASİSTANI
+  // =========================================================================
+  const TOPIC_PROMPTS = {
+    priz: (c) => `${c} için hangi priz tipi ve adaptör gerekiyor?`,
+    bahsis: (c) => `${c} restoran ve taksilerde bahşiş kültürü nasıldır?`,
+    kurallar: (c) => `${c} seyahatinde bilinmesi gereken önemli yerel kurallar neler?`,
+    guvenlik: (c) => `${c} güvenlik uyarıları ve acil numaralar neler?`,
+    vize: (c) => `Türk vatandaşları için ${c} güncel vize ve giriş kuralları nelerdir?`,
+    sim: (c) => `${c} için en pratik yerel SIM veya eSIM seçenekleri nelerdir?`,
+    odeme: (c) => `${c} içinde kredi kartı yaygın mı, nakit gerekir mi?`,
+    etkinlik: (c) => `${c} için güncel etkinlikler ve önemli seyahat duyuruları neler?`
+  };
+
+  function renderChat() {
+    const stream = document.getElementById('chat-stream');
+    if (!store.messages.length) {
+      stream.innerHTML = `
+        <div class="card empty-state">
+          <strong>Ülke Araştırma Asistanı Hazır</strong>
+          Yukarıdaki hızlı konulardan birine dokunun veya bulunduğunuz / gideceğiniz ülke hakkında dilediğiniz soruyu Türkçe yazın.
+        </div>
+      `;
+      return;
+    }
+
+    stream.innerHTML = store.messages.map((m, idx) => `
+      <div class="chat-bubble ${m.isUser ? 'user' : 'assistant'}">
+        ${!m.isUser ? `
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <span class="pill">${escHtml(m.country)}</span>
+            <button type="button" class="btn-link" data-bookmark-msg="${idx}">${m.bookmarked ? 'Kaydedildi ★' : 'Kaydet ☆'}</button>
+          </div>
+        ` : ''}
+        <div>${escHtml(m.content)}</div>
+        ${(m.citations || []).map((c) => `<a href="${escHtml(c.url)}" target="_blank" rel="noopener" class="citation-link">${escHtml(c.title)} ↗</a>`).join('')}
+      </div>
+    `).join('');
+
+    stream.querySelectorAll('[data-bookmark-msg]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const msg = store.messages[Number(btn.dataset.bookmarkMsg)];
+        msg.bookmarked = !msg.bookmarked;
+        saveStore(store);
+        renderChat();
+        showToast(msg.bookmarked ? 'Yanıt çevrimdışı notlara eklendi!' : 'Yer imi kaldırıldı.');
+      });
+    });
+  }
+
+  async function askAssistant(question, topicKey = null) {
+    const country = document.getElementById('assistant-country-input').value.trim() || 'İtalya';
+    const q = question.trim();
+    if (!q) return;
+
+    store.messages.push({ id: 'm_' + Date.now(), isUser: true, country, content: q });
+    saveStore(store);
+    renderChat();
+
+    const cfg = loadConfig();
+    let answer = '';
+    let citations = [];
+
+    if (cfg.llmKey && navigator.onLine) {
+      try {
+        let webContext = '';
+        if (cfg.tavilyKey) {
+          const tRes = await fetch('https://api.tavily.com/search', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              api_key: cfg.tavilyKey,
+              query: `${country} ${q} travel guide`,
+              max_results: 4
+            })
+          });
+          if (tRes.ok) {
+            const tData = await tRes.json();
+            citations = (tData.results || []).map((r) => ({ title: r.title, url: r.url }));
+            webContext = (tData.results || []).map((r) => `- ${r.title}: ${r.content.slice(0, 220)}`).join('\n');
+          }
+        }
+
+        const lRes = await fetch(`${cfg.llmBaseUrl.replace(/\/$/, '')}/chat/completions`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${cfg.llmKey}`
+          },
+          body: JSON.stringify({
+            model: cfg.llmModel,
+            temperature: 0.25,
+            messages: [
+              { role: 'system', content: `Sen yurt dışı seyahat araştırma asistanısın. ${country} hakkında sorulan soruyu kısa, doğrulanmış, pratik ve tamamen Türkçe yanıtla.` },
+              { role: 'user', content: webContext ? `Soru: ${q}\n\nGüncel Web Kaynakları:\n${webContext}` : q }
+            ]
+          })
+        });
+        if (lRes.ok) {
+          const lData = await lRes.json();
+          answer = lData.choices?.[0]?.message?.content?.trim() || '';
+        }
+      } catch (e) {
+        console.warn('Asistan API hatası:', e);
+      }
+    }
+
+    if (!answer) {
+      const normalizedCountry = country.toLowerCase()
+        .replace(/ı/g, 'i').replace(/İ/g, 'i').replace(/ş/g, 's')
+        .replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c');
+      const kb = window.TRAVEL_DB.countryKnowledge[normalizedCountry];
+
+      const detectedTopic = topicKey || (
+        q.toLowerCase().includes('priz') ? 'priz' :
+        q.toLowerCase().includes('bahşiş') || q.toLowerCase().includes('bahsis') ? 'bahsis' :
+        q.toLowerCase().includes('vize') ? 'vize' :
+        q.toLowerCase().includes('sim') ? 'sim' :
+        q.toLowerCase().includes('güven') || q.toLowerCase().includes('acil') ? 'guvenlik' :
+        q.toLowerCase().includes('kart') || q.toLowerCase().includes('nakit') || q.toLowerCase().includes('ödeme') ? 'odeme' : 'kurallar'
+      );
+
+      if (kb && kb[detectedTopic]) {
+        answer = `${country} — ${kb[detectedTopic]}`;
+      } else {
+        answer = `${country} hakkında pratik özet:\n• Prizler: Avrupa'da çoğunlukla Tip C/F (Türkiye ile uyumlu), İngiltere Tip G, ABD/Japonya Tip A/B'dir.\n• Acil Numara: Tüm AB'de 112.\n• Güncel etkinlik ve canlı web doğrulaması için Ayarlar (⚙) menüsünden LLM ve Tavily API anahtarı ekleyebilirsiniz.`;
+      }
+      citations = [{ title: 'T.C. Dışişleri Bakanlığı — Ülke Seyahat Uyarıları', url: 'https://www.mfa.gov.tr' }];
+    }
+
+    store.messages.push({
+      id: 'a_' + Date.now(),
+      isUser: false,
+      country,
+      content: answer,
+      citations,
+      bookmarked: false
+    });
+    saveStore(store);
+    renderChat();
+  }
+
+  document.getElementById('assistant-quick-topics').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-topic]');
+    if (!btn) return;
+    const country = document.getElementById('assistant-country-input').value.trim() || 'İtalya';
+    const prompt = TOPIC_PROMPTS[btn.dataset.topic](country);
+    askAssistant(prompt, btn.dataset.topic);
+  });
+
+  document.getElementById('chat-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const input = document.getElementById('chat-input');
+    const q = input.value;
+    input.value = '';
+    askAssistant(q);
+  });
+
+  // =========================================================================
+  // MODÜL 5: KAYDEDİLENLER (ÇEVRİMDIŞI KASA) & AYARLAR
+  // =========================================================================
+  function renderSavedItems() {
+    const container = document.getElementById('saved-items-container');
+    const cat = state.savedCategory;
+
+    if (cat === 'arrivals') {
+      if (!store.arrivals.length) {
+        container.innerHTML = '<div class="card empty-state"><strong>Kayıtlı Varış Rehberi Yok</strong>Varış ve Ulaşım sekmesinden oluşturduğunuz rehberler burada çevrimdışı saklanır.</div>';
+        return;
+      }
+      container.innerHTML = store.arrivals.map((a, idx) => `
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span class="pill">${escHtml(a.airportCode)} → ${escHtml(a.city)}</span>
+            <button class="btn-link" type="button" data-open-arrival="${idx}">Aç ›</button>
+          </div>
+          <strong style="display:block; margin-top:6px;">${escHtml(a.destinationAddress)}</strong>
+          <div class="small-muted" style="margin-top:4px;">${a.steps?.length || 0} adım • ${a.transportOptions?.length || 0} ulaşım seçeneği</div>
+        </div>
+      `).join('');
+      container.querySelectorAll('[data-open-arrival]').forEach((b) => {
+        b.addEventListener('click', () => {
+          state.currentArrival = store.arrivals[Number(b.dataset.openArrival)];
+          renderArrivalPlan(state.currentArrival);
+          switchTab('arrival');
+        });
+      });
+    } else if (cat === 'tickets') {
+      if (!store.tickets.length) {
+        container.innerHTML = '<div class="card empty-state"><strong>Kayıtlı Bilet Rehberi Yok</strong>Bilet kartlarına tıklayıp “Çevrimdışı Kaydet” dediğiniz rehberler burada görünür.</div>';
+        return;
+      }
+      container.innerHTML = store.tickets.map((t, idx) => `
+        <div class="card">
+          <div style="display:flex; justify-content:space-between;">
+            <span class="pill accent">${escHtml(t.city || '')}</span>
+            <button class="btn-link" type="button" data-open-ticket="${idx}">Görüntüle ›</button>
+          </div>
+          <strong style="display:block; margin-top:6px;">${escHtml(t.title)}</strong>
+          <div class="small-muted" style="margin-top:4px;">${escHtml(t.priceSummary)}</div>
+        </div>
+      `).join('');
+      container.querySelectorAll('[data-open-ticket]').forEach((b) => {
+        b.addEventListener('click', () => openTicketModal(store.tickets[Number(b.dataset.openTicket)]));
+      });
+    } else if (cat === 'routes') {
+      if (!store.routes.length) {
+        container.innerHTML = '<div class="card empty-state"><strong>Kayıtlı Gezi Rotası Yok</strong>Rota ve Keşfet sekmesinden oluşturduğunuz günlük rotalar burada çevrimdışı saklanır.</div>';
+        return;
+      }
+      container.innerHTML = store.routes.map((r, idx) => `
+        <div class="card">
+          <div style="display:flex; justify-content:space-between;">
+            <span class="pill">${r.dayNumber}. Gün • ${escHtml(r.city)}</span>
+            <button class="btn-link" type="button" data-open-route="${idx}">Haritada Aç ›</button>
+          </div>
+          <strong style="display:block; margin-top:6px;">${escHtml(r.title)}</strong>
+          <div class="small-muted" style="margin-top:4px;">${r.stops?.length || 0} durak • ${r.restaurants?.length || 0} yerel mekan</div>
+        </div>
+      `).join('');
+      container.querySelectorAll('[data-open-route]').forEach((b) => {
+        b.addEventListener('click', () => {
+          state.currentRoute = store.routes[Number(b.dataset.openRoute)];
+          renderRoutePlan(state.currentRoute);
+          switchTab('routes');
+        });
+      });
+    } else {
+      const bookmarkedMsgs = store.messages.filter((m) => m.bookmarked);
+      if (!store.translations.length && !bookmarkedMsgs.length) {
+        container.innerHTML = '<div class="card empty-state"><strong>Kayıtlı Çeviri veya Asistan Notu Yok</strong>Çevirilerinizi ve önemli ülke yanıtlarını kaydederek internet yokken okuyabilirsiniz.</div>';
+        return;
+      }
+      container.innerHTML = [
+        ...store.translations.map((t) => `
+          <div class="card">
+            <span class="pill">${escHtml(t.mode)}</span>
+            <div class="small-muted" style="margin-top:6px;">${escHtml(t.original)}</div>
+            <strong style="display:block; margin-top:4px;">${escHtml(t.translated)}</strong>
+          </div>
+        `),
+        ...bookmarkedMsgs.map((m) => `
+          <div class="card">
+            <span class="pill success">${escHtml(m.country)} Notu</span>
+            <div style="margin-top:6px; font-size:13.5px; white-space:pre-wrap;">${escHtml(m.content)}</div>
+          </div>
+        `)
+      ].join('');
+    }
+  }
+
+  document.getElementById('saved-category-tabs').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-saved-cat]');
+    if (!btn) return;
+    state.savedCategory = btn.dataset.savedCat;
+    document.querySelectorAll('#saved-category-tabs button').forEach((b) => b.classList.toggle('active', b === btn));
+    renderSavedItems();
+  });
+
+  // Ayarlar Modalı
+  const settingsModal = document.getElementById('settings-modal');
+  document.getElementById('open-settings-btn').addEventListener('click', () => {
+    const cfg = loadConfig();
+    document.getElementById('cfg-llm-url').value = cfg.llmBaseUrl;
+    document.getElementById('cfg-llm-model').value = cfg.llmModel;
+    document.getElementById('cfg-llm-key').value = cfg.llmKey;
+    document.getElementById('cfg-tavily-key').value = cfg.tavilyKey;
+    settingsModal.classList.add('open');
+  });
+  document.getElementById('close-settings-btn').addEventListener('click', () => settingsModal.classList.remove('open'));
+  settingsModal.addEventListener('click', (e) => {
+    if (e.target.id === 'settings-modal') settingsModal.classList.remove('open');
+  });
+
+  document.getElementById('save-settings-btn').addEventListener('click', () => {
+    const cfg = {
+      llmBaseUrl: document.getElementById('cfg-llm-url').value.trim() || 'https://api.openai.com/v1',
+      llmModel: document.getElementById('cfg-llm-model').value.trim() || 'gpt-4o-mini',
+      llmKey: document.getElementById('cfg-llm-key').value.trim(),
+      tavilyKey: document.getElementById('cfg-tavily-key').value.trim()
+    };
+    localStorage.setItem(CONFIG_KEY, JSON.stringify(cfg));
+    settingsModal.classList.remove('open');
+    showToast('API ayarları cihazınıza kaydedildi!');
+  });
+
+  async function requestLLMJson(cfg, prompt) {
+    const res = await fetch(`${cfg.llmBaseUrl.replace(/\/$/, '')}/chat/completions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${cfg.llmKey}`
+      },
+      body: JSON.stringify({
+        model: cfg.llmModel,
+        temperature: 0.2,
+        response_format: { type: 'json_object' },
+        messages: [
+          { role: 'system', content: 'Sadece geçerli JSON döndür, ek açıklama ekleme.' },
+          { role: 'user', content: prompt }
+        ]
+      })
+    });
+    if (!res.ok) throw new Error('LLM API HTTP ' + res.status);
+    const data = await res.json();
+    const raw = data.choices?.[0]?.message?.content || '{}';
+    return JSON.parse(raw.replace(/^```json\s*|\s*```$/g, ''));
+  }
+
+  // --- İlk Açılışta Örnek Verileri Hazırla & Service Worker Kaydet ---
+  if (store.arrivals.length) {
+    state.currentArrival = store.arrivals[0];
+    renderArrivalPlan(state.currentArrival);
+  }
+  if (store.routes.length) {
+    state.currentRoute = store.routes[0];
+    renderRoutePlan(state.currentRoute);
+  }
+  renderChat();
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+})();

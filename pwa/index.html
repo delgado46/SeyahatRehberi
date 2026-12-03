@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+  <title>Seyahat Rehberi — Yurt Dışı Asistanı</title>
+  <meta name="description" content="Yurt dışı seyahatleri için tamamen Türkçe havalimanı varış rehberi, canlı sesli ve kamera çevirisi, bilet rehberi, rota planlayıcı ve ülke asistanı." />
+
+  <!-- iOS Ana Ekran Uygulama (PWA) Ayarları -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Seyahat Rehberi" />
+  <meta name="theme-color" content="#0F5FA6" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+  <link rel="manifest" href="./manifest.json" />
+
+  <!-- Harita (Leaflet) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="offline-banner" class="offline-banner" role="status">
+    Çevrimdışı Mod — Kaydedilen varış rehberleri, biletler ve rotalar kullanıma hazır.
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <div class="app-shell">
+    <!-- Üst Gezinme Çubuğu -->
+    <header class="top-header">
+      <h1 id="page-title">Varış ve Ulaşım</h1>
+      <button id="open-settings-btn" class="icon-btn" aria-label="API ve Ayarlar">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+      </button>
+    </header>
+
+    <!-- iOS Ana Ekrana Ekleme Rehberi (Uygulama olarak açıldığında otomatik gizlenir) -->
+    <div id="install-banner" class="install-banner hidden">
+      <img src="./icons/apple-touch-icon.png" alt="Seyahat Rehberi İkonu" />
+      <div style="flex:1">
+        <h2>iPhone'a Uygulama Olarak Kurun</h2>
+        <p>Safari'de alttaki <strong>Paylaş (↑)</strong> butonuna dokunun ve <strong>“Ana Ekrana Ekle”</strong> seçeneğini seçin.</p>
+      </div>
+      <button id="dismiss-install-btn" class="install-close" aria-label="Kapat">×</button>
+    </div>
+
+    <!-- SEKME 1: VARIŞ VE ULAŞIM -->
+    <main id="tab-arrival" class="tab-content active">
+      <section class="card">
+        <div class="card-title-row">
+          <h2 class="card-title">Havalimanı Varış Planlayıcı</h2>
+          <button id="toggle-arrival-form-btn" class="btn-link">Gizle</button>
+        </div>
+
+        <div id="arrival-form-body">
+          <label class="field-label" for="airport-input">İniş Yapılacak Havalimanı</label>
+          <input id="airport-input" class="input" type="text" value="Roma Fiumicino (FCO)" placeholder="Örn: Roma Fiumicino (FCO)" />
+
+          <div class="chips-scroll" style="margin-top:8px" id="quick-airport-chips">
+            <button type="button" class="chip" data-airport="Roma Fiumicino (FCO)" data-dest="Piazza Navona, Roma">Roma (FCO)</button>
+            <button type="button" class="chip" data-airport="Paris Charles de Gaulle (CDG)" data-dest="Le Marais, Paris">Paris (CDG)</button>
+            <button type="button" class="chip" data-airport="Tokyo Haneda (HND)" data-dest="Shinjuku, Tokyo">Tokyo (HND)</button>
+            <button type="button" class="chip" data-airport="Londra Heathrow (LHR)" data-dest="Soho, Londra">Londra (LHR)</button>
+            <button type="button" class="chip" data-airport="Barselona El Prat (BCN)" data-dest="Eixample, Barselona">Barselona (BCN)</button>
+          </div>
+
+          <label class="field-label" for="hotel-input">Otel veya Konaklama Adresi</label>
+          <input id="hotel-input" class="input" type="text" value="Piazza Navona, Roma" placeholder="Örn: Hotel Artemide, Via Nazionale" />
+
+          <div class="form-row" style="margin-top:4px">
+            <div>
+              <label class="field-label" for="arrival-time">İniş Saati</label>
+              <input id="arrival-time" class="input" type="time" value="14:30" />
+            </div>
+            <div>
+              <label class="field-label" for="passenger-count">Yolcu Sayısı</label>
+              <select id="passenger-count" class="select">
+                <option value="1">1 Yolcu</option>
+                <option value="2">2 Yolcu</option>
+                <option value="3">3 Yolcu</option>
+                <option value="4">4 Yolcu</option>
+              </select>
+            </div>
+          </div>
+
+          <button id="generate-arrival-btn" class="btn-primary" style="margin-top:14px">
+            Adım Adım Varış Rehberi Oluştur
+          </button>
+        </div>
+      </section>
+
+      <div id="arrival-results"></div>
+    </main>
+
+    <!-- SEKME 2: ÇEVİRİ (CANLI SES + EKRAN GÖRÜNTÜSÜ OCR + CANLI KAMERA) -->
+    <main id="tab-translation" class="tab-content">
+      <div class="segmented" role="tablist">
+        <button type="button" class="active" data-trans-mode="audio">Canlı Dinleme</button>
+        <button type="button" data-trans-mode="screenshot">Ekran Görüntüsü</button>
+        <button type="button" data-trans-mode="camera">Canlı Kamera</button>
+      </div>
+
+      <!-- 2A: Canlı Dinleme -->
+      <section id="trans-panel-audio" class="trans-panel" style="display:flex; flex-direction:column; gap:12px;">
+        <div class="card">
+          <div class="form-row">
+            <div>
+              <label class="field-label" for="speech-lang-select">Ortam Konuşma Dili</label>
+              <select id="speech-lang-select" class="select">
+                <option value="en-US">İngilizce (Otomatik)</option>
+                <option value="it-IT">İtalyanca</option>
+                <option value="fr-FR">Fransızca</option>
+                <option value="de-DE">Almanca</option>
+                <option value="es-ES">İspanyolca</option>
+                <option value="ja-JP">Japonca</option>
+                <option value="ar-SA">Arapça</option>
+                <option value="el-GR">Yunanca</option>
+                <option value="ru-RU">Rusça</option>
+              </select>
+            </div>
+            <div style="display:flex; flex-direction:column; justify-content:flex-end;">
+              <label style="display:flex; align-items:center; gap:8px; font-size:13px; font-weight:600; padding:10px 0; cursor:pointer;">
+                <input id="auto-speak-tr" type="checkbox" checked />
+                Türkçe Sesli Oku
+              </label>
+            </div>
+          </div>
+
+          <div class="translation-box" style="margin-top:12px">
+            <div class="small-muted">Duyulan Yabancı Konuşma</div>
+            <div id="live-original-text" style="margin-top:4px; font-size:15px;">Mikrofona dokunun ve konuşmayı dinlemeye başlayın...</div>
+          </div>
+
+          <div class="translation-box" style="margin-top:10px; background:var(--primary-soft);">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span class="small-muted" style="color:var(--primary); font-weight:700;">Gerçek Zamanlı Türkçe Çeviri</span>
+              <button id="speak-live-btn" class="btn-link" type="button">Sesli Oku</button>
+            </div>
+            <div id="live-turkish-text" class="translation-output">Türkçe çeviri burada anlık görünecek.</div>
+          </div>
+
+          <div style="display:flex; gap:8px; margin-top:12px;">
+            <button id="toggle-mic-btn" class="btn-primary" type="button">Canlı Dinlemeyi Başlat</button>
+            <button id="save-live-trans-btn" class="btn-secondary" type="button">Kaydet</button>
+          </div>
+
+          <!-- Manuel hızlı metin çevirisi desteği -->
+          <div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border-subtle);">
+            <label class="field-label" for="quick-text-input">Veya Yabancı Metin Yaz / Yapıştır</label>
+            <div class="chat-composer">
+              <input id="quick-text-input" class="input" type="text" placeholder="Örn: Where is the central train station?" />
+              <button id="quick-text-btn" class="btn-secondary" type="button">Çevir</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="audio-history-list" style="display:flex; flex-direction:column; gap:10px;"></div>
+      </section>
+
+      <!-- 2B: Ekran Görüntüsü / Fotoğraf OCR -->
+      <section id="trans-panel-screenshot" class="trans-panel" style="display:none; flex-direction:column; gap:12px;">
+        <div class="card">
+          <h2 class="card-title">Ekran Görüntüsü & Menü OCR</h2>
+          <p class="muted" style="margin:6px 0 12px;">Galerinizden ekran görüntüsü, menü veya tabela fotoğrafı seçin; metinleri tanıyıp görselin tam üzerine Türkçesini yerleştirelim.</p>
+          <input id="screenshot-file-input" type="file" accept="image/*" style="display:none" />
+          <button id="pick-screenshot-btn" class="btn-primary" type="button">Galeriden Ekran Görüntüsü Seç</button>
+          <div id="ocr-status" class="small-muted" style="margin-top:10px;"></div>
+        </div>
+
+        <div id="ocr-result-container" style="display:none; flex-direction:column; gap:12px;">
+          <div class="segmented">
+            <button type="button" class="active" data-ocr-view="overlay">Görsel Üzerinde</button>
+            <button type="button" data-ocr-view="list">Metin Karşılaştırma</button>
+          </div>
+
+          <div id="ocr-stage-wrapper" class="ocr-stage">
+            <img id="ocr-preview-img" alt="Seçilen Ekran Görüntüsü" />
+            <div id="ocr-overlay-layer" class="overlay-layer"></div>
+          </div>
+
+          <div id="ocr-text-list" style="display:none; flex-direction:column; gap:8px;"></div>
+
+          <div style="display:flex; gap:8px;">
+            <button id="copy-ocr-btn" class="btn-secondary" style="flex:1" type="button">Türkçeyi Kopyala</button>
+            <button id="speak-ocr-btn" class="btn-secondary" style="flex:1" type="button">Sesli Oku</button>
+            <button id="save-ocr-btn" class="btn-primary" style="flex:1" type="button">Kaydet</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2C: Canlı Kamera AR Çevirisi -->
+      <section id="trans-panel-camera" class="trans-panel" style="display:none; flex-direction:column; gap:12px;">
+        <div class="card" style="padding:12px;">
+          <div class="camera-stage">
+            <video id="camera-video" class="camera-video" autoplay playsinline muted></video>
+            <canvas id="camera-canvas" style="display:none;"></canvas>
+            <div id="camera-overlay-layer" class="overlay-layer"></div>
+          </div>
+
+          <div id="camera-status" class="small-muted" style="margin:10px 4px;">
+            Kamerayı tabela, menü veya belgeye doğrultup “Anlık Tara ve Çevir” butonuna dokunun.
+          </div>
+
+          <div style="display:flex; gap:8px; margin-top:8px;">
+            <button id="start-camera-btn" class="btn-primary" type="button">Kamerayı Aç</button>
+            <button id="scan-camera-btn" class="btn-primary accent" type="button" style="display:none;">Tara ve Çevir</button>
+            <button id="save-camera-btn" class="btn-secondary" type="button" style="display:none;">Kaydet</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- SEKME 3: ROTA VE KEŞFET -->
+    <main id="tab-routes" class="tab-content">
+      <section class="card">
+        <div class="card-title-row">
+          <h2 class="card-title">Günlük Gezi & Lezzet Planlayıcı</h2>
+          <button id="use-location-btn" class="btn-link" type="button">Konumumu Kullan</button>
+        </div>
+
+        <div class="form-row">
+          <div>
+            <label class="field-label" for="route-city-input">Şehir</label>
+            <input id="route-city-input" class="input" type="text" value="Roma" placeholder="Örn: Roma, Paris" />
+          </div>
+          <div>
+            <label class="field-label" for="route-day-select">Gün</label>
+            <select id="route-day-select" class="select">
+              <option value="1">1. Gün</option>
+              <option value="2">2. Gün</option>
+              <option value="3">3. Gün</option>
+              <option value="4">4. Gün</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="chips-scroll" style="margin-top:10px" id="quick-city-chips">
+          <button type="button" class="chip active" data-city="Roma">Roma</button>
+          <button type="button" class="chip" data-city="Paris">Paris</button>
+          <button type="button" class="chip" data-city="Tokyo">Tokyo</button>
+          <button type="button" class="chip" data-city="Barselona">Barselona</button>
+          <button type="button" class="chip" data-city="Londra">Londra</button>
+        </div>
+
+        <button id="generate-route-btn" class="btn-primary" style="margin-top:12px" type="button">
+          Günlük Rota ve Mekanları Hazırla
+        </button>
+      </section>
+
+      <div id="route-map-wrapper" style="display:none; flex-direction:column; gap:12px;">
+        <div id="route-header-card"></div>
+        <div id="route-map"></div>
+        <div id="route-stops-list" style="display:flex; flex-direction:column; gap:12px;"></div>
+
+        <h3 class="section-heading">Rota Üzerindeki Yerel Yemek Mekanları</h3>
+        <div class="chips-scroll" id="budget-filter-chips">
+          <button type="button" class="chip accent-active" data-budget="all">Tüm Bütçeler</button>
+          <button type="button" class="chip" data-budget="Ekonomik (₺)">Ekonomik (₺)</button>
+          <button type="button" class="chip" data-budget="Orta (₺₺)">Orta (₺₺)</button>
+          <button type="button" class="chip" data-budget="Üst Segment (₺₺₺)">Üst Segment (₺₺₺)</button>
+        </div>
+        <div class="chips-scroll" id="taste-filter-chips">
+          <button type="button" class="chip active" data-taste="all">Tüm Lezzetler</button>
+          <button type="button" class="chip" data-taste="Yerel Klasik">Yerel Klasik</button>
+          <button type="button" class="chip" data-taste="Sokak Lezzeti">Sokak Lezzeti</button>
+          <button type="button" class="chip" data-taste="Helal Dostu">Helal Dostu</button>
+          <button type="button" class="chip" data-taste="Vejetaryen">Vejetaryen</button>
+          <button type="button" class="chip" data-taste="Deniz Ürünleri">Deniz Ürünleri</button>
+          <button type="button" class="chip" data-taste="Kahve & Tatlı">Kahve & Tatlı</button>
+        </div>
+
+        <div id="route-restaurants-list" style="display:flex; flex-direction:column; gap:12px;"></div>
+      </div>
+    </main>
+
+    <!-- SEKME 4: ÜLKE ASİSTANI -->
+    <main id="tab-assistant" class="tab-content">
+      <section class="card" style="padding:12px 14px;">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span class="small-muted" style="font-weight:700; white-space:nowrap;">Ülke / Şehir:</span>
+          <input id="assistant-country-input" class="input" type="text" value="İtalya" placeholder="Örn: İtalya, Fransa, Japonya" style="padding:8px 11px;" />
+        </div>
+        <div class="chips-scroll" style="margin-top:10px" id="assistant-quick-topics">
+          <button type="button" class="chip" data-topic="priz">Priz Tipi</button>
+          <button type="button" class="chip" data-topic="bahsis">Bahşiş Kültürü</button>
+          <button type="button" class="chip" data-topic="kurallar">Yerel Kurallar</button>
+          <button type="button" class="chip" data-topic="guvenlik">Güvenlik</button>
+          <button type="button" class="chip" data-topic="vize">Vize & Giriş</button>
+          <button type="button" class="chip" data-topic="sim">SIM / eSIM</button>
+          <button type="button" class="chip" data-topic="odeme">Ödeme & Nakit</button>
+          <button type="button" class="chip" data-topic="etkinlik">Güncel Etkinlikler</button>
+        </div>
+      </section>
+
+      <div id="chat-stream" class="chat-stream"></div>
+
+      <form id="chat-form" class="chat-composer">
+        <input id="chat-input" class="input" type="text" placeholder="Türkçe sorunuzu yazın..." autocomplete="off" />
+        <button class="btn-primary" style="width:auto; padding:11px 18px;" type="submit">Sor</button>
+      </form>
+    </main>
+
+    <!-- SEKME 5: KAYDEDİLENLER (ÇEVRİMDIŞI KASA) -->
+    <main id="tab-saved" class="tab-content">
+      <div class="card" style="padding:12px 14px; display:flex; align-items:center; justify-content:space-between;">
+        <span id="connection-status-label" style="font-size:13px; font-weight:600;">Çevrimiçi — Cihazda Çevrimdışı Hazır</span>
+        <span class="pill success">Yerel Depo</span>
+      </div>
+
+      <div class="segmented" id="saved-category-tabs">
+        <button type="button" class="active" data-saved-cat="arrivals">Varışlar</button>
+        <button type="button" data-saved-cat="tickets">Biletler</button>
+        <button type="button" data-saved-cat="routes">Rotalar</button>
+        <button type="button" data-saved-cat="notes">Notlar</button>
+      </div>
+
+      <div id="saved-items-container" style="display:flex; flex-direction:column; gap:12px;"></div>
+    </main>
+  </div>
+
+  <!-- ALT GEZİNME ÇUBUĞU (5 ANA SEKME) -->
+  <nav class="tabbar" aria-label="Ana Gezinme">
+    <button class="tab-btn active" data-tab="arrival" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 22h20"/><path d="M3.77 10.77 2 9l2-4.5 1.1.55c.55.28.9.84.9 1.45s.35 1.17.9 1.45L8 8.5l3-6 1.05.53a2 2 0 0 1 1.09 1.52l.72 5.4a2 2 0 0 0 1.09 1.52l4.4 2.2c.42.22.78.55 1.01.96l.6 1.03c.49.88-.06 1.98-1.06 2.1l-1.18.15c-.47.06-.95-.02-1.37-.24L4.29 11.15a2 2 0 0 1-.52-.38Z"/></svg>
+      <span>Varış ve Ulaşım</span>
+    </button>
+    <button class="tab-btn" data-tab="translation" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg>
+      <span>Çeviri</span>
+    </button>
+    <button class="tab-btn" data-tab="routes" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>
+      <span>Rota ve Keşfet</span>
+    </button>
+    <button class="tab-btn" data-tab="assistant" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      <span>Asistan</span>
+    </button>
+    <button class="tab-btn" data-tab="saved" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg>
+      <span>Kaydedilenler</span>
+    </button>
+  </nav>
+
+  <!-- BİLET REHBERİ ALT SAYFA MODALI -->
+  <div id="ticket-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-handle"></div>
+      <div id="ticket-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- AYARLAR & API YAPILANDIRMA MODALI -->
+  <div id="settings-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-handle"></div>
+      <div class="card-title-row">
+        <h2 class="card-title">API Anahtarları ve Ayarlar</h2>
+        <button id="close-settings-btn" class="btn-link" type="button">Kapat</button>
+      </div>
+      <div class="card">
+        <p class="small-muted" style="margin-top:0">Anahtarlar yalnızca telefonunuzun yerel deposunda saklanır. Anahtar girmeden de yerleşik Türkçe rehberler ve çeviri özellikleri çalışır.</p>
+
+        <label class="field-label" for="cfg-llm-url">LLM API Base URL (OpenAI uyumlu)</label>
+        <input id="cfg-llm-url" class="input" type="url" placeholder="https://api.openai.com/v1" />
+
+        <label class="field-label" for="cfg-llm-model">Model Adı</label>
+        <input id="cfg-llm-model" class="input" type="text" placeholder="gpt-4o-mini" />
+
+        <label class="field-label" for="cfg-llm-key">LLM API Anahtarı (İsteğe bağlı)</label>
+        <input id="cfg-llm-key" class="input" type="password" placeholder="sk-..." />
+
+        <label class="field-label" for="cfg-tavily-key">Tavily Web Arama API Anahtarı (İsteğe bağlı)</label>
+        <input id="cfg-tavily-key" class="input" type="password" placeholder="tvly-..." />
+
+        <button id="save-settings-btn" class="btn-primary" style="margin-top:14px;" type="button">Kaydet</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="./data.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
