@@ -20,7 +20,12 @@
 </head>
 <body>
   <div id="offline-banner" class="offline-banner" role="status">
-    Çevrimdışı Mod — Kaydedilen varış rehberleri, biletler ve rotalar kullanıma hazır.
+    Çevrimdışı Mod — Otel & oda fotoğrafları, varış rehberleri, biletler ve rotalar internetsiz hazır.
+  </div>
+
+  <div id="update-banner" class="update-banner" role="status">
+    <span>Yeni uygulama güncellemesi indirildi</span>
+    <button id="apply-update-btn" type="button">Şimdi Yenile</button>
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -137,14 +142,14 @@
         </div>
       </section>
 
-      <!-- OTEL ÖNERİSİ, PUAN/YORUM VE TARİH MÜSAİTLİK KONTROLÜ -->
+      <!-- OTEL & KONAKLAMA ÖNERİSİ, FOTOĞRAF GALERİSİ VE 8 GÜVENİLİR PLATFORM -->
       <section class="card" id="hotel-finder-card">
         <div class="card-title-row">
-          <h2 class="card-title">Otel Önerileri & Müsaitlik</h2>
+          <h2 class="card-title">Otel, Apart & Konaklama Önerileri</h2>
           <span id="hotel-nights-pill" class="pill">3 Gece</span>
         </div>
         <p class="small-muted" style="margin:-4px 0 10px;">
-          Seçtiğiniz şehir/havalimanı ve tarihler için puanı ve misafir yorumları en yüksek otelleri fiyat ve müsaitlik durumuyla listeleyin.
+          Booking, Airbnb, Google Hotels, Agoda, Hotels.com, Expedia, Tripadvisor ve Hostelworld karşılaştırmalı puanlar, çevrimdışı otel &amp; oda fotoğrafları ve müsaitlik kontrolü.
         </p>
 
         <div class="form-row">
@@ -160,21 +165,36 @@
 
         <div id="hotel-date-error" class="small-muted" style="color:var(--danger); margin-top:6px; display:none;"></div>
 
-        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:10px; flex-wrap:wrap;">
+        <div class="chips-scroll" style="margin-top:10px;" id="hotel-type-filter-chips">
+          <button type="button" class="chip active" data-prop-type="all">Tümü</button>
+          <button type="button" class="chip" data-prop-type="Otel">Oteller</button>
+          <button type="button" class="chip" data-prop-type="Apart / Ev">Apart / Ev (Airbnb)</button>
+          <button type="button" class="chip" data-prop-type="Hostel / Ekonomik">Hostel / Ekonomik</button>
+        </div>
+
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:8px; flex-wrap:wrap;">
           <label style="display:flex; align-items:center; gap:6px; font-size:12.5px; font-weight:600; cursor:pointer;">
             <input id="only-available-hotels" type="checkbox" checked />
-            Sadece Müsait Otelleri Göster
+            Sadece Müsaitler
           </label>
           <select id="hotel-sort-select" class="select" style="width:auto; padding:6px 10px; font-size:12.5px;">
-            <option value="rating">En Yüksek Puan & Yorum</option>
+            <option value="rating">En Yüksek Puan &amp; Yorum</option>
             <option value="price">En Uygun Fiyat</option>
             <option value="value">Fiyat / Performans</option>
           </select>
         </div>
 
         <button id="search-hotels-btn" class="btn-primary accent" style="margin-top:12px;" type="button">
-          Tarihleri Kontrol Et ve Otel Öner
+          Tarihleri Kontrol Et — Otel &amp; Odaları Yükle
         </button>
+
+        <details class="platforms-drawer" id="trusted-platforms-drawer">
+          <summary>
+            <span>Dünyada Güvenilir 8 Konaklama Uygulaması Rehberi</span>
+            <span>▾</span>
+          </summary>
+          <div id="trusted-platforms-grid" class="platforms-grid"></div>
+        </details>
 
         <div id="hotel-results-list" style="display:flex; flex-direction:column; gap:12px; margin-top:14px;"></div>
       </section>
@@ -415,6 +435,7 @@
 
       <div class="segmented" id="saved-category-tabs">
         <button type="button" class="active" data-saved-cat="arrivals">Varışlar</button>
+        <button type="button" data-saved-cat="hotels">Oteller</button>
         <button type="button" data-saved-cat="tickets">Biletler</button>
         <button type="button" data-saved-cat="routes">Rotalar</button>
         <button type="button" data-saved-cat="notes">Notlar</button>
@@ -453,6 +474,14 @@
     <div class="modal-sheet">
       <div class="modal-handle"></div>
       <div id="ticket-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- OTEL & ODA FOTOĞRAF GALERİSİ DETAY MODALI -->
+  <div id="hotel-detail-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-handle"></div>
+      <div id="hotel-detail-modal-body"></div>
     </div>
   </div>
 

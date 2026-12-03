@@ -427,13 +427,36 @@ final class ArrivalViewModel: NSObject {
     }
 
     func bookingLiveURL(for hotel: HotelRecommendationDTO) -> URL? {
+        platformURL(for: hotel, platform: "booking")
+    }
+
+    func platformURL(for hotel: HotelRecommendationDTO, platform: String) -> URL? {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd"
         let checkInStr = formatter.string(from: checkInDate)
         let checkOutStr = formatter.string(from: checkOutDate)
         let city = detectedAirport?.city ?? ""
-        let query = "\(hotel.name), \(city)".addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
-        return URL(string: "https://www.booking.com/searchresults.tr.html?ss=\(query)&checkin=\(checkInStr)&checkout=\(checkOutStr)&group_adults=\(passengerCount)&no_rooms=1")
+        let rawQuery = city.isEmpty ? hotel.name : "\(hotel.name), \(city)"
+        let q = rawQuery.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+        let cityQ = (city.isEmpty ? hotel.neighborhood : city).addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+
+        switch platform {
+        case "booking":
+            return URL(string: "https://www.booking.com/searchresults.tr.html?ss=\(q)&checkin=\(checkInStr)&checkout=\(checkOutStr)&group_adults=\(passengerCount)&no_rooms=1")
+        case "airbnb":
+            return URL(string: "https://www.airbnb.com.tr/s/\(cityQ)/homes?checkin=\(checkInStr)&checkout=\(checkOutStr)&adults=\(passengerCount)")
+        case "google":
+            let gq = "\(hotel.name) \(city) \(checkInStr) \(checkOutStr)".addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+            return URL(string: "https://www.google.com/travel/hotels?q=\(gq)")
+        case "agoda":
+            return URL(string: "https://www.agoda.com/tr-tr/search?textToSearch=\(q)&checkIn=\(checkInStr)&checkOut=\(checkOutStr)&adults=\(passengerCount)&rooms=1")
+        case "hotelscom":
+            return URL(string: "https://tr.hotels.com/Hotel-Search?destination=\(q)&startDate=\(checkInStr)&endDate=\(checkOutStr)&adults=\(passengerCount)")
+        case "tripadvisor":
+            return URL(string: "https://www.tripadvisor.com.tr/Search?q=\(q)")
+        default:
+            return URL(string: "https://www.booking.com/searchresults.tr.html?ss=\(q)")
+        }
     }
 }
 

@@ -30,13 +30,14 @@
       const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
       return {
         arrivals: parsed.arrivals || [],
+        hotels: parsed.hotels || [],
         tickets: parsed.tickets || [],
         routes: parsed.routes || [],
         translations: parsed.translations || [],
         messages: parsed.messages || []
       };
     } catch {
-      return { arrivals: [], tickets: [], routes: [], translations: [], messages: [] };
+      return { arrivals: [], hotels: [], tickets: [], routes: [], translations: [], messages: [] };
     }
   }
 
@@ -915,6 +916,9 @@
       detectedPillEl.className = 'pill warning';
     }
     updateFlightRoutePreview();
+    if (typeof renderTrustedPlatformsGuide === 'function') {
+      renderTrustedPlatformsGuide();
+    }
   }
 
   function searchLocalAirports(rawQuery, ignoreCountryFilter = false) {
@@ -1139,7 +1143,7 @@
   document.getElementById('generate-arrival-btn').addEventListener('click', generateArrivalPlan);
 
   // =========================================================================
-  // MODÜL 1B: OTEL ÖNERİSİ, PUAN/YORUM ANALİZİ VE TARİH MÜSAİTLİK KONTROLÜ
+  // MODÜL 1B: OTEL & KONAKLAMA ÖNERİSİ, ODA FOTOĞRAFLARI VE 8 GÜVENİLİR PLATFORM
   // =========================================================================
   const checkinInput = document.getElementById('hotel-checkin');
   const checkoutInput = document.getElementById('hotel-checkout');
@@ -1149,8 +1153,11 @@
   const hotelSortSelect = document.getElementById('hotel-sort-select');
   const searchHotelsBtn = document.getElementById('search-hotels-btn');
   const hotelResultsList = document.getElementById('hotel-results-list');
+  const hotelTypeChips = document.getElementById('hotel-type-filter-chips');
+  const trustedPlatformsGrid = document.getElementById('trusted-platforms-grid');
 
   state.currentHotels = [];
+  state.hotelTypeFilter = 'all';
 
   function toISODate(date) {
     const y = date.getFullYear();
@@ -1226,12 +1233,76 @@
       }
     }
     validateHotelDates();
+    renderTrustedPlatformsGuide();
   });
 
-  checkoutInput.addEventListener('change', validateHotelDates);
+  checkoutInput.addEventListener('change', () => {
+    validateHotelDates();
+    renderTrustedPlatformsGuide();
+  });
+
+  function buildPlatformUrl(platformId, hotelName, city, checkIn, checkOut, guests) {
+    const target = hotelName ? `${hotelName}, ${city}` : city;
+    const q = encodeURIComponent(target);
+    const cityQ = encodeURIComponent(city || 'Roma');
+    const g = guests || 2;
+    switch (platformId) {
+      case 'booking':
+        return `https://www.booking.com/searchresults.tr.html?ss=${q}&checkin=${checkIn}&checkout=${checkOut}&group_adults=${g}&no_rooms=1`;
+      case 'airbnb':
+        return `https://www.airbnb.com.tr/s/${cityQ}/homes?checkin=${checkIn}&checkout=${checkOut}&adults=${g}`;
+      case 'google':
+        return `https://www.google.com/travel/hotels?q=${encodeURIComponent(`${target} ${checkIn} ${checkOut}`)}`;
+      case 'agoda':
+        return `https://www.agoda.com/tr-tr/search?textToSearch=${q}&checkIn=${checkIn}&checkOut=${checkOut}&adults=${g}&rooms=1`;
+      case 'hotelscom':
+        return `https://tr.hotels.com/Hotel-Search?destination=${q}&startDate=${checkIn}&endDate=${checkOut}&adults=${g}`;
+      case 'expedia':
+        return `https://www.expedia.com/Hotel-Search?destination=${q}&startDate=${checkIn}&endDate=${checkOut}&adults=${g}`;
+      case 'tripadvisor':
+        return `https://www.tripadvisor.com.tr/Search?q=${q}`;
+      case 'hostelworld':
+        return `https://www.hostelworld.com/st/hostels/${cityQ.toLowerCase()}/?dateFrom=${checkIn}&dateTo=${checkOut}&number_of_guests=${g}`;
+      default:
+        return `https://www.google.com/travel/hotels?q=${q}`;
+    }
+  }
+
+  function getActiveHotelSearchCity() {
+    return state.detectedAirport?.city
+      || document.getElementById('route-city-input')?.value?.trim()
+      || document.getElementById('airport-input').value.split('(')[0].trim()
+      || 'Roma';
+  }
+
+  function renderTrustedPlatformsGuide() {
+    if (!trustedPlatformsGrid) return;
+    const platforms = window.TRUSTED_STAY_PLATFORMS || [];
+    const dateInfo = validateHotelDates();
+    const city = getActiveHotelSearchCity();
+    const guests = Number(document.getElementById('passenger-count')?.value) || 2;
+    const cIn = dateInfo.checkIn || checkinInput.value || '';
+    const cOut = dateInfo.checkOut || checkoutInput.value || '';
+
+    trustedPlatformsGrid.innerHTML = platforms.map((p) => {
+      const url = buildPlatformUrl(p.id, '', city, cIn, cOut, guests);
+      return `
+        <div class="platform-card">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:4px;">
+            <strong>${escHtml(p.name)}</strong>
+            <span class="pill" style="font-size:9.5px; padding:2px 6px;">${escHtml(p.category)}</span>
+          </div>
+          <div style="font-size:10.5px; font-weight:700; color:var(--accent);">${escHtml(p.badge)}</div>
+          <div class="small-muted">${escHtml(p.strength)}</div>
+          <a href="${url}" target="_blank" rel="noopener" class="btn-link" style="padding:2px 0 0; font-size:11.5px; text-align:left; text-decoration:none;">
+            ${escHtml(city)} Ara ↗
+          </a>
+        </div>
+      `;
+    }).join('');
+  }
 
   function evaluateDateAvailability(hotel, dateInfo, guests) {
-    // Tarihin yakınlığı, hafta sonu yoğunluğu ve otelin popülerliğine göre müsaitlik ve sezon katsayısı
     const today = new Date();
     const daysAhead = Math.max(0, Math.round((dateInfo.dIn - today) / 86400000));
     const month = dateInfo.dIn.getMonth() + 1;
@@ -1239,7 +1310,6 @@
     const dayOfWeek = dateInfo.dIn.getDay();
     const includesWeekend = dayOfWeek === 5 || dayOfWeek === 6 || dateInfo.nights >= 5;
 
-    // Deterministik hash (aynı tarih+otel için tutarlı sonuç verir)
     const seedStr = `${hotel.name}|${dateInfo.checkIn}|${dateInfo.checkOut}`;
     let hash = 0;
     for (let i = 0; i < seedStr.length; i++) {
@@ -1247,7 +1317,6 @@
     }
     const bucket = Math.abs(hash) % 10;
 
-    // Sezon fiyat çarpanı
     let multiplier = 1.0;
     if (isPeakSeason) multiplier += 0.16;
     if (includesWeekend) multiplier += 0.08;
@@ -1257,7 +1326,6 @@
     const nightlyLocal = Math.round(hotel.nightlyPriceLocal * multiplier);
     const nightlyTRY = Math.round(hotel.nightlyPriceTRY * multiplier);
 
-    // Çok yakın tarih + yüksek sezonda bazı popüler oteller dolu görünebilir
     let status = 'open';
     let roomsLeft = 4 + (bucket % 5);
     let label = `Müsait • ${roomsLeft} oda kaldı`;
@@ -1291,14 +1359,57 @@
     };
   }
 
-  function bookingLiveUrl(hotelName, city, checkIn, checkOut, guests) {
-    const q = encodeURIComponent(`${hotelName}, ${city}`);
-    return `https://www.booking.com/searchresults.tr.html?ss=${q}&checkin=${checkIn}&checkout=${checkOut}&group_adults=${guests}&no_rooms=1`;
-  }
-
-  function googleHotelsUrl(hotelName, city, checkIn, checkOut) {
-    const q = encodeURIComponent(`${hotelName} ${city} ${checkIn} ${checkOut}`);
-    return `https://www.google.com/travel/hotels?q=${q}`;
+  function ensureHotelMediaAndRooms(hotel) {
+    const propType = hotel.propertyType || 'Otel';
+    const defaultCover = propType === 'Apart / Ev'
+      ? './images/hotels/room_studio.jpg'
+      : (propType === 'Hostel / Ekonomik' ? './images/hotels/room_standard.jpg' : './images/hotels/hotel_boutique.jpg');
+    const coverImage = hotel.coverImage || defaultCover;
+    const gallery = (hotel.gallery && hotel.gallery.length) ? hotel.gallery : [
+      { url: coverImage, caption: `${hotel.name} — Genel Görünüm` },
+      { url: './images/hotels/room_deluxe.jpg', caption: 'Deluxe Çift Kişilik Oda' },
+      { url: './images/hotels/room_standard.jpg', caption: 'Standart Şehir Odası' }
+    ];
+    const rooms = (hotel.rooms && hotel.rooms.length) ? hotel.rooms : [
+      {
+        name: propType === 'Apart / Ev' ? 'Stüdyo Daire (Mutfaklı)' : 'Standart Çift Kişilik Oda',
+        sizeSqm: propType === 'Apart / Ev' ? 32 : 20,
+        bedType: '1 Çift Kişilik veya 2 Tek Yatak',
+        maxGuests: 2,
+        priceMultiplier: 1.0,
+        image: propType === 'Apart / Ev' ? './images/hotels/room_studio.jpg' : './images/hotels/room_standard.jpg',
+        amenities: ['Özel Banyo', 'Yüksek Hızlı Wi-Fi', 'Klima', 'Kasa'],
+        breakfastIncluded: false
+      },
+      {
+        name: propType === 'Apart / Ev' ? '1+1 Geniş Aile Dairesi' : 'Deluxe Geniş Oda',
+        sizeSqm: propType === 'Apart / Ev' ? 48 : 28,
+        bedType: '1 King Yatak + Oturma Alanı',
+        maxGuests: 3,
+        priceMultiplier: 1.26,
+        image: './images/hotels/room_deluxe.jpg',
+        amenities: ['Geniş Manzara', 'Kahve Makinesi', 'Çalışma Masası', 'Bornoz & Terlik'],
+        breakfastIncluded: true
+      }
+    ];
+    const platformScores = hotel.platformScores || {
+      booking: `${Number(hotel.rating || 8.8).toFixed(1)}/10`,
+      google: `${Math.min(5, Math.max(4.0, (hotel.rating || 8.8) / 2)).toFixed(1)}/5`,
+      tripadvisor: '4.5/5'
+    };
+    return {
+      ...hotel,
+      propertyType: propType,
+      coverImage,
+      gallery,
+      rooms,
+      platformScores,
+      checkInTime: hotel.checkInTime || '14:00',
+      checkOutTime: hotel.checkOutTime || '11:00',
+      breakfastInfo: hotel.breakfastInfo || 'Kahvaltı seçeneği rezervasyon tipine göre değişir',
+      cityTaxInfo: hotel.cityTaxInfo || 'Yerel şehir vergisi tesiste tahsil edilebilir',
+      amenities: (hotel.amenities && hotel.amenities.length) ? hotel.amenities : ['Ücretsiz Wi-Fi', 'Klima', '7/24 Destek', 'Bagaj Emaneti']
+    };
   }
 
   function getCatalogHotelsForCity(city, country) {
@@ -1309,19 +1420,69 @@
     if (norm.includes('tokyo')) return structuredClone(catalog.tokyo);
     if (norm.includes('londra') || norm.includes('london')) return structuredClone(catalog.londra);
 
-    // Diğer şehirler için şehir merkezli akıllı öneri şablonu
     return [
       {
-        name: `${city} Grand Central Hotel`,
+        name: `${city} Boutique & Suites`,
+        propertyType: 'Otel',
         neighborhood: `${city} Tarihi Merkez`,
+        address: `Ana Cadde No:18, ${city}${country ? ', ' + country : ''}`,
+        stars: 4,
+        rating: 9.3,
+        reviewCount: 1920,
+        budgetTier: 'Üst Segment (₺₺₺)',
+        nightlyPriceLocal: 215,
+        currencyCode: 'EUR',
+        nightlyPriceTRY: 8170,
+        coverImage: './images/hotels/hotel_boutique.jpg',
+        gallery: [
+          { url: './images/hotels/hotel_boutique.jpg', caption: 'Tarihi Cephe & Resepsiyon' },
+          { url: './images/hotels/room_deluxe.jpg', caption: 'Deluxe King Oda' },
+          { url: './images/hotels/room_standard.jpg', caption: 'Superior Çift Kişilik Oda' }
+        ],
+        checkInTime: '14:00',
+        checkOutTime: '12:00',
+        breakfastInfo: 'Teras katında zengin açık büfe kahvaltı dahil',
+        cityTaxInfo: 'Şehir vergisi girişte tahsil edilir (~4-6 € / gece)',
+        amenities: ['Açık Büfe Kahvaltı', 'Çatı Terası', 'Fiber Wi-Fi', '7/24 Resepsiyon', 'Ses Yalıtımı'],
+        platformScores: { booking: '9.3/10', google: '4.7/5', tripadvisor: '4.5/5', agoda: '9.2/10' },
+        rooms: [
+          { name: 'Superior Çift Kişilik Oda', sizeSqm: 22, bedType: '1 Queen Yatak', maxGuests: 2, priceMultiplier: 1.0, image: './images/hotels/room_standard.jpg', amenities: ['Kahvaltı Dahil', 'Yağmur Duş', 'Kahve Makinesi'], breakfastIncluded: true },
+          { name: 'Deluxe Geniş Süit', sizeSqm: 32, bedType: '1 King Yatak + Oturma Alanı', maxGuests: 3, priceMultiplier: 1.28, image: './images/hotels/room_deluxe.jpg', amenities: ['Balkon', 'Kahvaltı Dahil', 'Nespresso', 'Bornoz'], breakfastIncluded: true }
+        ],
+        reviewSummary: 'Teras kahvaltısı, geniş süit odaları ve güler yüzlü personeliyle en yüksek misafir puanına sahip tesis.',
+        pros: ['Zengin açık büfe kahvaltı', 'Çok yüksek konfor ve temizlik', 'Gezilecek yerlere 5 dk'],
+        cons: ['Sezonda fiyatlar artış gösterebilir'],
+        airportTransitNote: 'Havalimanından direkt ekspres veya taksi ile 30-40 dk.',
+        freeCancellation: true
+      },
+      {
+        name: `${city} Grand Central Hotel`,
+        propertyType: 'Otel',
+        neighborhood: `${city} Merkez İstasyon`,
         address: `Merkez Meydanı, ${city}${country ? ', ' + country : ''}`,
         stars: 4,
-        rating: 9.1,
-        reviewCount: 2450,
+        rating: 8.9,
+        reviewCount: 2850,
         budgetTier: 'Orta (₺₺)',
         nightlyPriceLocal: 145,
         currencyCode: 'EUR',
         nightlyPriceTRY: 5510,
+        coverImage: './images/hotels/hotel_modern.jpg',
+        gallery: [
+          { url: './images/hotels/hotel_modern.jpg', caption: 'Modern Lobi & Lounge' },
+          { url: './images/hotels/room_standard.jpg', caption: 'Standart Modern Oda' },
+          { url: './images/hotels/room_deluxe.jpg', caption: 'Executive Oda' }
+        ],
+        checkInTime: '15:00',
+        checkOutTime: '11:00',
+        breakfastInfo: 'İsteğe bağlı açık büfe kahvaltı (+16 €)',
+        cityTaxInfo: 'Yerel konaklama vergisi girişte ödenir',
+        amenities: ['Havalimanı Trenine 4 Dk', 'Hızlı Wi-Fi', 'Klima', 'Ücretsiz Bagaj Odası'],
+        platformScores: { booking: '8.9/10', google: '4.5/5', hotelscom: '9.0/10', expedia: '8.8/10' },
+        rooms: [
+          { name: 'Klasik Çift Kişilik Oda', sizeSqm: 20, bedType: '1 Çift Kişilik veya 2 Tek Yatak', maxGuests: 2, priceMultiplier: 1.0, image: './images/hotels/room_standard.jpg', amenities: ['Smart TV', 'Klima', 'Çalışma Masası'], breakfastIncluded: false },
+          { name: 'Executive Üst Kat Oda', sizeSqm: 27, bedType: '1 King Yatak', maxGuests: 3, priceMultiplier: 1.24, image: './images/hotels/room_deluxe.jpg', amenities: ['Şehir Manzarası', 'Kahvaltı Dahil', 'Nespresso'], breakfastIncluded: true }
+        ],
         reviewSummary: `Misafir yorumlarında ${city} merkezine yürüme mesafesi, sessiz odaları ve yüksek temizlik puanı öne çıkıyor.`,
         pros: ['Şehir merkezinde yürüme mesafesi', 'Havalimanı toplu taşımasına yakın', 'Ücretsiz iptal seçeneği'],
         cons: ['Hafta sonu erken rezervasyon önerilir'],
@@ -1329,33 +1490,64 @@
         freeCancellation: true
       },
       {
-        name: `${city} Boutique & Suites`,
+        name: `${city} Central Loft (Airbnb / Apart)`,
+        propertyType: 'Apart / Ev',
         neighborhood: `${city} Eski Şehir`,
-        address: `Ana Cadde No:18, ${city}${country ? ', ' + country : ''}`,
+        address: `Kültür Sokağı No:9, ${city}${country ? ', ' + country : ''}`,
         stars: 4,
-        rating: 9.3,
-        reviewCount: 1620,
-        budgetTier: 'Üst Segment (₺₺₺)',
-        nightlyPriceLocal: 215,
+        rating: 9.1,
+        reviewCount: 480,
+        budgetTier: 'Orta (₺₺)',
+        nightlyPriceLocal: 138,
         currencyCode: 'EUR',
-        nightlyPriceTRY: 8170,
-        reviewSummary: 'Teras kahvaltısı, geniş süit odaları ve güler yüzlü personeliyle en yüksek misafir puanına sahip tesis.',
-        pros: ['Zengin açık büfe kahvaltı', 'Çok yüksek konfor ve temizlik', 'Gezilecek yerlere 5 dk'],
-        cons: ['Sezonda fiyatlar artış gösterebilir'],
-        airportTransitNote: 'Havalimanından direkt servis veya taksi ile 30-40 dk.',
+        nightlyPriceTRY: 5240,
+        coverImage: './images/hotels/room_studio.jpg',
+        gallery: [
+          { url: './images/hotels/room_studio.jpg', caption: 'Aydınlık Stüdyo & Tam Mutfak' },
+          { url: './images/hotels/room_deluxe.jpg', caption: 'Yatak Bölümü' }
+        ],
+        checkInTime: '15:00 (Şifreli Kendi Kendine Giriş)',
+        checkOutTime: '11:00',
+        breakfastInfo: 'Tam donanımlı mutfak, kahve makinesi ve çevrede fırınlar',
+        cityTaxInfo: 'Vergiler platformda şeffaf gösterilir',
+        amenities: ['Tam Mutfak', 'Çamaşır Makinesi', 'Süper Ev Sahibi', 'Temassız Giriş', 'Fiber Wi-Fi'],
+        platformScores: { airbnb: '4.90/5', booking: '9.0/10', google: '4.7/5' },
+        rooms: [
+          { name: '1+0 Mutfaklı Stüdyo Daire', sizeSqm: 34, bedType: '1 Queen Yatak', maxGuests: 2, priceMultiplier: 1.0, image: './images/hotels/room_studio.jpg', amenities: ['Tam Mutfak', 'Çamaşır Makinesi', 'Ütü'], breakfastIncluded: false },
+          { name: '1+1 Aile Dairesi', sizeSqm: 50, bedType: '1 King Yatak + Açılır Kanepe', maxGuests: 4, priceMultiplier: 1.32, image: './images/hotels/room_deluxe.jpg', amenities: ['Balkon', 'Tam Mutfak', 'Aileye Uygun'], breakfastIncluded: false }
+        ],
+        reviewSummary: `Ev rahatlığında mutfaklı ve çamaşır makineli, ${city} merkezinde yüksek puanlı Süper Ev Sahibi dairesi.`,
+        pros: ['Mutfak ile yeme-içme tasarrufu', '7/24 şifreli esnek giriş', 'Uzun konaklamada indirimli'],
+        cons: ['Günlük oda temizliği otel gibi değil, talep üzerine yapılır'],
+        airportTransitNote: 'Merkez metro/otobüs durağından 5 dk yürüyüş.',
         freeCancellation: true
       },
       {
-        name: `${city} Smart Budget Inn`,
+        name: `${city} Smart Budget Inn & Private Rooms`,
+        propertyType: 'Hostel / Ekonomik',
         neighborhood: `${city} İstasyon Çevresi`,
         address: `İstasyon Bulvarı, ${city}${country ? ', ' + country : ''}`,
         stars: 3,
-        rating: 8.6,
+        rating: 8.7,
         reviewCount: 3180,
         budgetTier: 'Ekonomik (₺)',
         nightlyPriceLocal: 88,
         currencyCode: 'EUR',
         nightlyPriceTRY: 3345,
+        coverImage: './images/hotels/room_standard.jpg',
+        gallery: [
+          { url: './images/hotels/room_standard.jpg', caption: 'Özel Banyolu Ekonomik Oda' },
+          { url: './images/hotels/hotel_modern.jpg', caption: 'Ortak Salon & Kafe' }
+        ],
+        checkInTime: '14:00',
+        checkOutTime: '10:30',
+        breakfastInfo: 'Ekonomik kahvaltı (+8 €) & ücretsiz ortak mutfak',
+        cityTaxInfo: 'Düşük kategori şehir vergisi (~3 €)',
+        amenities: ['Özel Banyolu Odalar', 'Metroya 2 Dk', 'Ücretsiz Bagaj Kilidi', '7/24 Güvenlik'],
+        platformScores: { hostelworld: '9.1/10', booking: '8.7/10', agoda: '8.8/10' },
+        rooms: [
+          { name: 'Ekonomik Özel Banyolu Oda', sizeSqm: 15, bedType: '1 Çift Kişilik veya 2 Tek Yatak', maxGuests: 2, priceMultiplier: 1.0, image: './images/hotels/room_standard.jpg', amenities: ['Özel Banyo', 'Klima', 'Wi-Fi'], breakfastIncluded: false }
+        ],
         reviewSummary: 'Ekonomik bütçeyle temiz, güvenli ve ulaşım ağının tam ortasında konaklamak isteyen gezginlerin favorisi.',
         pros: ['Uygun gecelik fiyat', 'Tren ve metro durağına 2 dk', 'Hızlı giriş/çıkış'],
         cons: ['Odalar sade ve kompakt tasarımlı'],
@@ -1365,28 +1557,200 @@
     ];
   }
 
-  async function searchAndRecommendHotels() {
+  function saveHotelOffline(hotel) {
+    const existsIdx = store.hotels.findIndex((x) => x.name === hotel.name && x.city === hotel.city);
+    const snapshot = {
+      ...hotel,
+      savedId: 'htl_' + Date.now(),
+      savedAt: new Date().toLocaleDateString('tr-TR')
+    };
+    if (existsIdx >= 0) {
+      store.hotels[existsIdx] = snapshot;
+    } else {
+      store.hotels.unshift(snapshot);
+      store.hotels = store.hotels.slice(0, 20);
+    }
+    saveStore(store);
+    showToast(`${hotel.name} ve oda bilgileri çevrimdışı kasaya kaydedildi!`);
+  }
+
+  function openHotelDetailModal(hotel) {
+    const modal = document.getElementById('hotel-detail-modal');
+    const body = document.getElementById('hotel-detail-modal-body');
+    const av = hotel.availability;
+    const isSaved = store.hotels.some((x) => x.name === hotel.name && x.city === hotel.city);
+    const nights = hotel.dateInfo?.nights || 3;
+    const platforms = window.TRUSTED_STAY_PLATFORMS || [];
+
+    const scoresEntries = Object.entries(hotel.platformScores || {});
+    const platformLabelMap = {
+      booking: 'Booking.com',
+      airbnb: 'Airbnb',
+      google: 'Google',
+      agoda: 'Agoda',
+      hotelscom: 'Hotels.com',
+      expedia: 'Expedia',
+      tripadvisor: 'Tripadvisor',
+      hostelworld: 'Hostelworld'
+    };
+
+    body.innerHTML = `
+      <div class="card-title-row">
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <span class="pill accent">${escHtml(hotel.propertyType || 'Otel')}</span>
+          <span class="avail-badge ${av.status}">${av.status === 'full' ? '✕' : '●'} ${escHtml(av.label)}</span>
+        </div>
+        <button id="close-hotel-modal-btn" class="btn-link" type="button">Kapat</button>
+      </div>
+
+      <div class="modal-gallery-strip">
+        ${(hotel.gallery || []).map((g) => `
+          <div class="modal-gallery-slide">
+            <img src="${escHtml(g.url)}" alt="${escHtml(g.caption)}" />
+            <div class="modal-gallery-caption">${escHtml(g.caption)}</div>
+          </div>
+        `).join('')}
+      </div>
+
+      <section class="card" style="margin-bottom:12px;">
+        <div class="hotel-header">
+          <div style="flex:1;">
+            <h2 class="card-title">${escHtml(hotel.name)} ${'★'.repeat(Math.min(5, hotel.stars || 4))}</h2>
+            <div class="small-muted">${escHtml(hotel.address)}</div>
+            <div class="small-muted" style="margin-top:2px;">${escHtml(hotel.neighborhood)} • ${(hotel.reviewCount || 0).toLocaleString('tr-TR')} misafir yorumu</div>
+          </div>
+          <div class="rating-box">
+            <strong>${Number(hotel.rating).toFixed(1)}</strong>
+            <span>${hotel.rating >= 9.0 ? 'Olağanüstü' : 'Çok İyi'}</span>
+          </div>
+        </div>
+
+        ${scoresEntries.length ? `
+          <div class="platform-scores-row">
+            ${scoresEntries.map(([k, v]) => `<span class="platform-score-chip">${escHtml(platformLabelMap[k] || k)}: <strong>${escHtml(v)}</strong></span>`).join('')}
+          </div>
+        ` : ''}
+
+        <div class="hotel-price-bar">
+          <div>
+            <div class="small-muted">Gecelik Başlangıç</div>
+            <strong>${av.nightlyLocal.toLocaleString('tr-TR')} ${escHtml(hotel.currencyCode)} (~${av.nightlyTRY.toLocaleString('tr-TR')} ₺)</strong>
+          </div>
+          <div style="text-align:right;">
+            <div class="small-muted">${nights} Gece Toplam</div>
+            <strong style="color:var(--primary);">${av.totalLocal.toLocaleString('tr-TR')} ${escHtml(hotel.currencyCode)} (~${av.totalTRY.toLocaleString('tr-TR')} ₺)</strong>
+          </div>
+        </div>
+
+        <div class="small-muted" style="display:flex; flex-direction:column; gap:4px; margin-top:6px;">
+          <div><strong>Giriş / Çıkış:</strong> ${escHtml(hotel.checkInTime)} / ${escHtml(hotel.checkOutTime)}</div>
+          <div><strong>Kahvaltı &amp; Mutfak:</strong> ${escHtml(hotel.breakfastInfo)}</div>
+          <div><strong>Şehir Vergisi:</strong> ${escHtml(hotel.cityTaxInfo)}</div>
+          ${hotel.airportTransitNote ? `<div><strong>Havalimanından Ulaşım:</strong> ${escHtml(hotel.airportTransitNote)}</div>` : ''}
+        </div>
+
+        <div class="amenities-wrap">
+          ${(hotel.amenities || []).map((a) => `<span class="amenity-tag">✓ ${escHtml(a)}</span>`).join('')}
+        </div>
+
+        <div style="display:flex; gap:8px; margin-top:12px;">
+          <button id="modal-select-hotel-btn" class="btn-primary" style="flex:1; padding:10px 12px; font-size:13px;" type="button">
+            Bu Tesisi Seç
+          </button>
+          <button id="modal-save-hotel-btn" class="btn-secondary" style="flex:1; font-size:12.5px;" type="button">
+            ${isSaved ? 'Çevrimdışı Kayıtlı ✓' : 'Çevrimdışı Kaydet'}
+          </button>
+        </div>
+      </section>
+
+      <h3 class="section-heading">Oda Fotoğrafları ve Oda Özellikleri (${(hotel.rooms || []).length})</h3>
+      ${(hotel.rooms || []).map((room) => {
+        const rmNightLocal = Math.round(av.nightlyLocal * (room.priceMultiplier || 1));
+        const rmNightTRY = Math.round(av.nightlyTRY * (room.priceMultiplier || 1));
+        const rmTotalLocal = rmNightLocal * nights;
+        const rmTotalTRY = rmNightTRY * nights;
+        return `
+          <article class="room-detail-card">
+            <img src="${escHtml(room.image || hotel.coverImage)}" alt="${escHtml(room.name)}" />
+            <div class="room-detail-body">
+              <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+                <strong style="font-size:14.5px;">${escHtml(room.name)}</strong>
+                ${room.breakfastIncluded ? '<span class="pill success">Kahvaltı Dahil</span>' : '<span class="pill">Sadece Oda</span>'}
+              </div>
+              <div class="small-muted" style="margin-top:4px;">
+                ${room.sizeSqm} m² • ${escHtml(room.bedType)} • Maks. ${room.maxGuests} kişi
+              </div>
+              <div class="amenities-wrap">
+                ${(room.amenities || []).map((a) => `<span class="amenity-tag">${escHtml(a)}</span>`).join('')}
+              </div>
+              <div class="hotel-price-bar" style="margin:10px 0 0;">
+                <div>
+                  <div class="small-muted">Gecelik</div>
+                  <strong>${rmNightLocal.toLocaleString('tr-TR')} ${escHtml(hotel.currencyCode)} <span class="small-muted">(~${rmNightTRY.toLocaleString('tr-TR')} ₺)</span></strong>
+                </div>
+                <div style="text-align:right;">
+                  <div class="small-muted">${nights} Gece</div>
+                  <strong style="color:var(--primary);">${rmTotalLocal.toLocaleString('tr-TR')} ${escHtml(hotel.currencyCode)} <span class="small-muted">(~${rmTotalTRY.toLocaleString('tr-TR')} ₺)</span></strong>
+                </div>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('')}
+
+      <h3 class="section-heading">8 Güvenilir Platformda Anlık Fiyat &amp; Müsaitlik</h3>
+      <p class="small-muted" style="margin:0 4px 6px;">Seçtiğiniz tarih (${escHtml(hotel.dateInfo.checkIn)} – ${escHtml(hotel.dateInfo.checkOut)}) ve ${hotel.guests} misafir otomatik doldurulur:</p>
+      <div class="platform-links-grid">
+        ${platforms.map((p) => `
+          <a href="${buildPlatformUrl(p.id, hotel.name, hotel.city, hotel.dateInfo.checkIn, hotel.dateInfo.checkOut, hotel.guests)}" target="_blank" rel="noopener" class="platform-link-btn">
+            <span>${escHtml(p.name)}</span>
+            <span>↗</span>
+          </a>
+        `).join('')}
+      </div>
+    `;
+
+    modal.classList.add('open');
+    document.getElementById('close-hotel-modal-btn').addEventListener('click', () => modal.classList.remove('open'));
+    document.getElementById('modal-save-hotel-btn').addEventListener('click', (e) => {
+      saveHotelOffline(hotel);
+      e.target.textContent = 'Çevrimdışı Kayıtlı ✓';
+    });
+    document.getElementById('modal-select-hotel-btn').addEventListener('click', () => {
+      hotelInputEl.value = `${hotel.name}, ${hotel.address}`;
+      document.getElementById('arrival-form-body').style.display = 'block';
+      document.getElementById('toggle-arrival-form-btn').textContent = 'Gizle';
+      modal.classList.remove('open');
+      showToast(`${hotel.name} konaklama adresi olarak seçildi!`);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  document.getElementById('hotel-detail-modal').addEventListener('click', (e) => {
+    if (e.target.id === 'hotel-detail-modal') e.target.classList.remove('open');
+  });
+
+  async function searchAndRecommendHotels(silent = false) {
     const dateInfo = validateHotelDates();
     if (!dateInfo.valid) {
-      showToast('Lütfen geçerli giriş ve çıkış tarihleri seçin.');
+      if (!silent) showToast('Lütfen geçerli giriş ve çıkış tarihleri seçin.');
       return;
     }
 
-    const city = state.detectedAirport?.city
-      || document.getElementById('route-city-input')?.value?.trim()
-      || document.getElementById('airport-input').value.split('(')[0].trim()
-      || 'Roma';
+    const city = getActiveHotelSearchCity();
     const country = (document.getElementById('country-input')?.value || state.detectedAirport?.country || '').trim();
     const guests = Number(document.getElementById('passenger-count').value) || 2;
 
-    searchHotelsBtn.disabled = true;
-    searchHotelsBtn.textContent = `${city} otelleri ve tarihler kontrol ediliyor...`;
+    if (!silent) {
+      searchHotelsBtn.disabled = true;
+      searchHotelsBtn.textContent = `${city} otelleri, odalar ve platformlar yükleniyor...`;
+    }
 
     let hotels = getCatalogHotelsForCity(city, country);
     let isLiveAISource = false;
 
     const cfg = loadConfig();
-    if (cfg.llmKey && navigator.onLine) {
+    if (!silent && cfg.llmKey && navigator.onLine) {
       try {
         let webSnippets = '';
         if (cfg.tavilyKey) {
@@ -1395,7 +1759,7 @@
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               api_key: cfg.tavilyKey,
-              query: `best rated hotels in ${city} ${country} prices reviews ${dateInfo.checkIn}`,
+              query: `best rated hotels apartments airbnb in ${city} ${country} room details prices reviews ${dateInfo.checkIn}`,
               max_results: 4
             })
           });
@@ -1407,9 +1771,9 @@
 
         const aiHotels = await requestLLMJson(
           cfg,
-          `"${city}${country ? ', ' + country : ''}" için ${dateInfo.checkIn} - ${dateInfo.checkOut} (${dateInfo.nights} gece, ${guests} misafir) tarihlerinde puanı ve misafir yorumları en yüksek 4 gerçek otel öner (ekonomik, orta ve üst segment karışık). Her otelin gerçekçi gecelik fiyatını yerel para ve TRY cinsinden ver.
+          `"${city}${country ? ', ' + country : ''}" için ${dateInfo.checkIn} - ${dateInfo.checkOut} (${dateInfo.nights} gece, ${guests} misafir) tarihlerinde Booking, Airbnb, Google Hotels ve Tripadvisor yorumlarına göre en yüksek puanlı 4 gerçek konaklama tesisi öner (Otel, Apart / Ev ve Hostel / Ekonomik karışık). Her tesis için oda tiplerini (m2, yatak, fiyat çarpanı) ekle.
           ${webSnippets ? '\nWeb kaynakları:\n' + webSnippets : ''}
-          Tam JSON formatı: {"hotels":[{"name":"","neighborhood":"","address":"","stars":4,"rating":9.1,"reviewCount":2400,"budgetTier":"Orta (₺₺)","nightlyPriceLocal":150,"currencyCode":"EUR","nightlyPriceTRY":5700,"reviewSummary":"","pros":["Artı 1","Artı 2"],"cons":["Eksi 1"],"airportTransitNote":"","freeCancellation":true}]}`
+          Tam JSON formatı: {"hotels":[{"name":"","propertyType":"Otel","neighborhood":"","address":"","stars":4,"rating":9.1,"reviewCount":2400,"budgetTier":"Orta (₺₺)","nightlyPriceLocal":150,"currencyCode":"EUR","nightlyPriceTRY":5700,"checkInTime":"14:00","checkOutTime":"11:00","breakfastInfo":"","cityTaxInfo":"","amenities":["Wi-Fi","Klima"],"reviewSummary":"","pros":["Artı 1","Artı 2"],"cons":["Eksi 1"],"airportTransitNote":"","freeCancellation":true,"rooms":[{"name":"Standart Oda","sizeSqm":22,"bedType":"1 Çift Kişilik Yatak","maxGuests":2,"priceMultiplier":1.0,"amenities":["Wi-Fi","Klima"],"breakfastIncluded":true}]}]}`
         );
         if (aiHotels && Array.isArray(aiHotels.hotels) && aiHotels.hotels.length > 0) {
           hotels = aiHotels.hotels;
@@ -1420,20 +1784,26 @@
       }
     }
 
-    state.currentHotels = hotels.map((h) => ({
-      ...h,
-      city,
-      country,
-      guests,
-      dateInfo,
-      isLiveAISource,
-      availability: evaluateDateAvailability(h, dateInfo, guests)
-    }));
+    state.currentHotels = hotels.map((raw) => {
+      const h = ensureHotelMediaAndRooms(raw);
+      return {
+        ...h,
+        city,
+        country,
+        guests,
+        dateInfo,
+        isLiveAISource,
+        availability: evaluateDateAvailability(h, dateInfo, guests)
+      };
+    });
 
+    renderTrustedPlatformsGuide();
     renderHotelResults();
-    searchHotelsBtn.disabled = false;
-    searchHotelsBtn.textContent = 'Tarihleri Kontrol Et ve Otel Öner';
-    showToast(`${city} için ${state.currentHotels.length} otel değerlendirildi.`);
+    if (!silent) {
+      searchHotelsBtn.disabled = false;
+      searchHotelsBtn.textContent = 'Tarihleri Kontrol Et — Otel & Odaları Yükle';
+      showToast(`${city} için ${state.currentHotels.length} tesis, oda fotoğrafları ve 8 platform hazır!`);
+    }
   }
 
   function renderHotelResults() {
@@ -1444,8 +1814,14 @@
 
     const onlyAvail = onlyAvailCheckbox.checked;
     const sortBy = hotelSortSelect.value;
+    const typeFilter = state.hotelTypeFilter;
 
-    let list = state.currentHotels.filter((h) => !onlyAvail || h.availability.status !== 'full');
+    let list = state.currentHotels.filter((h) => {
+      if (onlyAvail && h.availability.status === 'full') return false;
+      if (typeFilter !== 'all' && (h.propertyType || 'Otel') !== typeFilter) return false;
+      return true;
+    });
+
     if (sortBy === 'rating') {
       list.sort((a, b) => (b.rating * 10 + Math.log10(b.reviewCount + 1)) - (a.rating * 10 + Math.log10(a.reviewCount + 1)));
     } else if (sortBy === 'price') {
@@ -1461,24 +1837,61 @@
     if (!list.length) {
       hotelResultsList.innerHTML = `
         <div class="card muted">
-          ${checkInLabel} – ${checkOutLabel} tarihlerinde tüm önerilen oteller yoğun görünüyor. “Sadece Müsait Otelleri Göster” işaretini kaldırarak alternatif tarihleri görebilirsiniz.
+          Bu filtrede müsait tesis bulunamadı. Farklı bir konaklama türü seçin veya “Sadece Müsaitler” işaretini kaldırarak alternatif tarihleri görün.
         </div>`;
       return;
     }
 
+    const platformShortName = {
+      booking: 'Booking',
+      airbnb: 'Airbnb',
+      google: 'Google',
+      agoda: 'Agoda',
+      hotelscom: 'Hotels.com',
+      expedia: 'Expedia',
+      tripadvisor: 'Tripadvisor',
+      hostelworld: 'Hostelworld'
+    };
+
     hotelResultsList.innerHTML = `
       <div class="small-muted" style="padding:2px 2px;">
         <strong>${escHtml(sample.city)}</strong> • ${checkInLabel} – ${checkOutLabel} (${sample.dateInfo.nights} gece, ${sample.guests} misafir) •
-        ${sample.isLiveAISource ? 'Yapay Zeka + Web Kaynaklı' : 'Tahmini müsaitlik (anlık oda için Booking / Google butonuna dokunun)'}
+        ${sample.isLiveAISource ? 'Yapay Zeka + Web Kaynaklı' : 'Otel & oda fotoğrafları çevrimdışı hazır • 8 platform canlı doğrulama'}
       </div>
     ` + list.map((h, idx) => {
       const av = h.availability;
-      const bUrl = bookingLiveUrl(h.name, h.city, h.dateInfo.checkIn, h.dateInfo.checkOut, h.guests);
-      const gUrl = googleHotelsUrl(h.name, h.city, h.dateInfo.checkIn, h.dateInfo.checkOut);
+      const bUrl = buildPlatformUrl('booking', h.name, h.city, h.dateInfo.checkIn, h.dateInfo.checkOut, h.guests);
+      const aUrl = buildPlatformUrl(h.propertyType === 'Apart / Ev' ? 'airbnb' : 'agoda', h.name, h.city, h.dateInfo.checkIn, h.dateInfo.checkOut, h.guests);
+      const gUrl = buildPlatformUrl('google', h.name, h.city, h.dateInfo.checkIn, h.dateInfo.checkOut, h.guests);
       const ratingDesc = h.rating >= 9.0 ? 'Olağanüstü' : (h.rating >= 8.5 ? 'Çok İyi' : 'İyi');
+      const isSaved = store.hotels.some((x) => x.name === h.name && x.city === h.city);
+      const scores = Object.entries(h.platformScores || {}).slice(0, 4);
 
       return `
         <article class="card" style="padding:14px;">
+          <div class="hotel-cover-wrap" data-open-hotel-detail="${idx}">
+            <img src="${escHtml(h.coverImage)}" alt="${escHtml(h.name)}" loading="lazy" />
+            <span class="hotel-type-tag">${escHtml(h.propertyType || 'Otel')}</span>
+            <span class="hotel-photo-count">${(h.gallery || []).length} Fotoğraf • ${(h.rooms || []).length} Oda ›</span>
+          </div>
+
+          ${(h.rooms && h.rooms.length) ? `
+            <div class="room-thumbs-strip">
+              ${h.rooms.map((rm) => {
+                const rmPrice = Math.round(av.nightlyLocal * (rm.priceMultiplier || 1));
+                return `
+                  <button type="button" class="room-thumb-item" data-open-hotel-detail="${idx}">
+                    <img src="${escHtml(rm.image || h.coverImage)}" alt="${escHtml(rm.name)}" loading="lazy" />
+                    <div class="room-thumb-meta">
+                      <strong>${escHtml(rm.name)}</strong>
+                      <span>${rm.sizeSqm} m² • ${rmPrice.toLocaleString('tr-TR')} ${escHtml(h.currencyCode)}</span>
+                    </div>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          ` : ''}
+
           <div class="hotel-header">
             <div style="flex:1">
               <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:6px;">
@@ -1495,6 +1908,12 @@
             </div>
           </div>
 
+          ${scores.length ? `
+            <div class="platform-scores-row">
+              ${scores.map(([k, v]) => `<span class="platform-score-chip">${escHtml(platformShortName[k] || k)} ${escHtml(v)}</span>`).join('')}
+            </div>
+          ` : ''}
+
           <div class="hotel-price-bar">
             <div>
               <div class="small-muted">Gecelik Tahmini Fiyat</div>
@@ -1504,6 +1923,10 @@
               <div class="small-muted">${h.dateInfo.nights} Gece Toplam</div>
               <strong style="font-size:15px; color:var(--primary);">${av.totalLocal.toLocaleString('tr-TR')} ${escHtml(h.currencyCode)} <span class="small-muted">(~${av.totalTRY.toLocaleString('tr-TR')} ₺)</span></strong>
             </div>
+          </div>
+
+          <div class="small-muted" style="margin-bottom:4px;">
+            <strong>Giriş/Çıkış:</strong> ${escHtml(h.checkInTime)} / ${escHtml(h.checkOutTime)} • ${escHtml(h.breakfastInfo)}
           </div>
 
           <p class="muted" style="margin:6px 0 4px;">${escHtml(h.reviewSummary)}</p>
@@ -1517,15 +1940,38 @@
           ${av.status === 'full' ? `<div class="small-muted" style="color:var(--accent); font-weight:600; margin-top:6px;">Alternatif müsait tarih önerisi: ${escHtml(av.altDateRange)}</div>` : ''}
 
           <div class="hotel-actions">
-            <button type="button" class="btn-primary" style="flex:1; min-width:160px; padding:10px 12px; font-size:13px;" data-pick-hotel="${idx}">
-              Bu Oteli Seç (Varış Adresi Yap)
+            <button type="button" class="btn-primary accent" style="flex:1; min-width:140px; padding:10px 12px; font-size:12.5px;" data-open-hotel-detail="${idx}">
+              Oda Fotoğrafları &amp; Detay
             </button>
-            <a href="${bUrl}" target="_blank" rel="noopener" class="btn-secondary" style="font-size:12.5px;">Booking Canlı Kontrol ↗</a>
-            <a href="${gUrl}" target="_blank" rel="noopener" class="btn-secondary" style="font-size:12.5px;">Google Oteller ↗</a>
+            <button type="button" class="btn-primary" style="flex:1; min-width:130px; padding:10px 12px; font-size:12.5px;" data-pick-hotel="${idx}">
+              Bu Tesisi Seç
+            </button>
+            <button type="button" class="btn-secondary" style="font-size:12px;" data-save-hotel="${idx}">
+              ${isSaved ? 'Kayıtlı ✓' : 'Çevrimdışı Kaydet'}
+            </button>
+            <a href="${bUrl}" target="_blank" rel="noopener" class="btn-secondary" style="font-size:12px;">Booking ↗</a>
+            <a href="${aUrl}" target="_blank" rel="noopener" class="btn-secondary" style="font-size:12px;">${h.propertyType === 'Apart / Ev' ? 'Airbnb' : 'Agoda'} ↗</a>
+            <a href="${gUrl}" target="_blank" rel="noopener" class="btn-secondary" style="font-size:12px;">Google ↗</a>
           </div>
         </article>
       `;
     }).join('');
+
+    hotelResultsList.querySelectorAll('[data-open-hotel-detail]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const picked = list[Number(el.dataset.openHotelDetail)];
+        if (picked) openHotelDetailModal(picked);
+      });
+    });
+
+    hotelResultsList.querySelectorAll('[data-save-hotel]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const picked = list[Number(btn.dataset.saveHotel)];
+        if (!picked) return;
+        saveHotelOffline(picked);
+        btn.textContent = 'Kayıtlı ✓';
+      });
+    });
 
     hotelResultsList.querySelectorAll('[data-pick-hotel]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1540,8 +1986,20 @@
     });
   }
 
+  if (hotelTypeChips) {
+    hotelTypeChips.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-prop-type]');
+      if (!btn) return;
+      state.hotelTypeFilter = btn.dataset.propType;
+      hotelTypeChips.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b === btn));
+      renderHotelResults();
+    });
+  }
+
   initHotelDates();
-  searchHotelsBtn.addEventListener('click', searchAndRecommendHotels);
+  renderTrustedPlatformsGuide();
+  searchAndRecommendHotels(true);
+  searchHotelsBtn.addEventListener('click', () => searchAndRecommendHotels(false));
   onlyAvailCheckbox.addEventListener('change', renderHotelResults);
   hotelSortSelect.addEventListener('change', renderHotelResults);
 
@@ -2563,6 +3021,42 @@
           switchTab('arrival');
         });
       });
+    } else if (cat === 'hotels') {
+      if (!store.hotels.length) {
+        container.innerHTML = '<div class="card empty-state"><strong>Kayıtlı Otel veya Konaklama Yok</strong>Otel önerilerinden “Çevrimdışı Kaydet” dediğiniz tesisler, oda fotoğrafları ve özellikleriyle burada internetsiz açılır.</div>';
+        return;
+      }
+      container.innerHTML = store.hotels.map((h, idx) => `
+        <div class="card" style="padding:12px;">
+          <div style="display:flex; gap:10px; align-items:center;">
+            <img src="${escHtml(h.coverImage || './images/hotels/hotel_boutique.jpg')}" alt="${escHtml(h.name)}" style="width:78px; height:62px; object-fit:cover; border-radius:10px; flex-shrink:0;" />
+            <div style="flex:1; min-width:0;">
+              <div style="display:flex; gap:5px; flex-wrap:wrap;">
+                <span class="pill accent">${escHtml(h.propertyType || 'Otel')}</span>
+                <span class="pill">${escHtml(h.city || '')}</span>
+                <span class="pill success">${Number(h.rating || 9).toFixed(1)}</span>
+              </div>
+              <strong style="display:block; margin-top:4px; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escHtml(h.name)}</strong>
+              <div class="small-muted">${(h.rooms || []).length} oda seçeneği • ${escHtml(h.neighborhood || '')}</div>
+            </div>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px; padding-top:8px; border-top:1px solid var(--border-subtle);">
+            <button class="btn-link" type="button" style="color:var(--danger); font-size:12px;" data-remove-saved-hotel="${idx}">Kaldır</button>
+            <button class="btn-link" type="button" data-open-saved-hotel="${idx}">Oda Fotoğrafları &amp; Detay ›</button>
+          </div>
+        </div>
+      `).join('');
+      container.querySelectorAll('[data-open-saved-hotel]').forEach((b) => {
+        b.addEventListener('click', () => openHotelDetailModal(store.hotels[Number(b.dataset.openSavedHotel)]));
+      });
+      container.querySelectorAll('[data-remove-saved-hotel]').forEach((b) => {
+        b.addEventListener('click', () => {
+          store.hotels.splice(Number(b.dataset.removeSavedHotel), 1);
+          saveStore(store);
+          renderSavedItems();
+          showToast('Tesis kaydedilenlerden kaldırıldı.');
+        });
+      });
     } else if (cat === 'tickets') {
       if (!store.tickets.length) {
         container.innerHTML = '<div class="card empty-state"><strong>Kayıtlı Bilet Rehberi Yok</strong>Bilet kartlarına tıklayıp “Çevrimdışı Kaydet” dediğiniz rehberler burada görünür.</div>';
@@ -2704,12 +3198,64 @@
   renderChat();
 
   if ('serviceWorker' in navigator) {
+    let pendingWorker = null;
+    let refreshing = false;
+    const updateBanner = document.getElementById('update-banner');
+    const applyUpdateBtn = document.getElementById('apply-update-btn');
+
+    const promptUpdate = (worker) => {
+      pendingWorker = worker;
+      if (updateBanner) updateBanner.classList.add('visible');
+    };
+
+    if (applyUpdateBtn) {
+      applyUpdateBtn.addEventListener('click', () => {
+        if (pendingWorker) {
+          pendingWorker.postMessage({ type: 'SKIP_WAITING' });
+        } else {
+          window.location.reload();
+        }
+      });
+    }
+
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (refreshing) return;
+      refreshing = true;
+      window.location.reload();
+    });
+
     navigator.serviceWorker.register('./sw.js')
-      .then(() => navigator.serviceWorker.ready)
+      .then((reg) => {
+        if (reg.waiting && navigator.serviceWorker.controller) {
+          promptUpdate(reg.waiting);
+        }
+
+        reg.addEventListener('updatefound', () => {
+          const installing = reg.installing;
+          if (!installing) return;
+          installing.addEventListener('statechange', () => {
+            if (installing.state === 'installed' && navigator.serviceWorker.controller) {
+              promptUpdate(installing);
+            }
+          });
+        });
+
+        // Uygulama her öne geldiğinde, internet geri geldiğinde ve 15 dk'da bir yeni güncelleme kontrolü
+        const checkUpdates = () => {
+          if (navigator.onLine) reg.update().catch(() => {});
+        };
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') checkUpdates();
+        });
+        window.addEventListener('online', checkUpdates);
+        setInterval(checkUpdates, 15 * 60 * 1000);
+
+        return navigator.serviceWorker.ready;
+      })
       .then(() => {
         const lbl = document.getElementById('connection-status-label');
         if (lbl && navigator.onLine) {
-          lbl.textContent = 'İnternetsiz Açılışa Hazır ✓ — Çevrimiçi';
+          lbl.textContent = 'İnternetsiz Açılışa Hazır ✓ — Otomatik Güncel';
         }
       })
       .catch(() => {});

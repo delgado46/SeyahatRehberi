@@ -1219,11 +1219,80 @@ window.AIRPORTS_CATALOG = [
   { code: "AYT", name: "Antalya Havalimanı", city: "Antalya", country: "Türkiye", aliases: "antalya turkey" }
 ];
 
-// Puan, misafir yorumları ve fiyat/performansa göre seçilmiş otel önerileri
+// Dünyada en güvenilir 8 otel ve konaklama platformu rehberi
+window.TRUSTED_STAY_PLATFORMS = [
+  {
+    id: "booking",
+    name: "Booking.com",
+    category: "Otel & Apart",
+    badge: "En Geniş Otel Ağı",
+    strength: "Ücretsiz iptal esnekliği, doğrulanmış misafir puanları (10 üzerinden) ve anında onay.",
+    bestFor: "Avrupa otelleri ve son dakika iptal garantisi"
+  },
+  {
+    id: "airbnb",
+    name: "Airbnb",
+    category: "Apart / Ev",
+    badge: "Ev & Mutfaklı Daire",
+    strength: "Tam donanımlı mutfaklı daireler, yerel mahalle deneyimi ve aile/uzun konaklama indirimi.",
+    bestFor: "3+ gün konaklama, aileler ve mutfak isteyenler"
+  },
+  {
+    id: "google",
+    name: "Google Hotels",
+    category: "Fiyat Karşılaştırma",
+    badge: "Tüm Siteleri Kıyasla",
+    strength: "Booking, Agoda, Expedia ve otelin kendi sitesindeki fiyatları tek ekranda anlık karşılaştırır.",
+    bestFor: "En düşük fiyatı hangi platformun verdiğini görmek"
+  },
+  {
+    id: "agoda",
+    name: "Agoda",
+    category: "Otel & Apart",
+    badge: "Asya & Mobil İndirim",
+    strength: "Japonya ve Asya şehirlerinde fiyat lideri; Avrupa'da sık sık gizli mobil indirimler sunar.",
+    bestFor: "Tokyo, Asya ve kampanyalı şehir otelleri"
+  },
+  {
+    id: "hotelscom",
+    name: "Hotels.com",
+    category: "Otel",
+    badge: "Sadakat Ödülü",
+    strength: "Şeffaf vergi görünümü, kolay değişiklik ve OneKey sadakat puan biriktirme avantajı.",
+    bestFor: "Zincir oteller ve sık seyahat edenler"
+  },
+  {
+    id: "expedia",
+    name: "Expedia",
+    category: "Otel & Paket",
+    badge: "Uçuş + Otel Paketi",
+    strength: "Uçuş ve otel birlikte alındığında ek paket indirimi ve küresel 7/24 destek.",
+    bestFor: "ABD, İngiltere ve paket seyahatler"
+  },
+  {
+    id: "tripadvisor",
+    name: "Tripadvisor",
+    category: "Yorum & Fotoğraf",
+    badge: "Gerçek Misafir Fotoğrafı",
+    strength: "Misafirlerin bizzat çektiği oda, banyo ve kahvaltı fotoğraflarıyla objektif karar desteği.",
+    bestFor: "Oda gerçekliğini ve temizlik yorumlarını doğrulamak"
+  },
+  {
+    id: "hostelworld",
+    name: "Hostelworld",
+    category: "Hostel / Ekonomik",
+    badge: "Bütçe & Özel Odalar",
+    strength: "Ekonomik gezginler için puanı yüksek butik hosteller ve özel banyolu ekonomik odalar.",
+    bestFor: "Solo gezginler ve düşük bütçeli şehir gezileri"
+  }
+];
+
+// Puan, misafir yorumları, oda fotoğrafları ve platform karşılaştırmalı konaklama kataloğu
 window.HOTELS_CATALOG = {
   roma: [
     {
       name: "Hotel Artemide",
+      propertyType: "Otel",
       neighborhood: "Via Nazionale / Repubblica",
       address: "Via Nazionale, 22, Roma",
       stars: 4,
@@ -1233,6 +1302,51 @@ window.HOTELS_CATALOG = {
       nightlyPriceLocal: 245,
       currencyCode: "EUR",
       nightlyPriceTRY: 9300,
+      coverImage: "./images/hotels/hotel_boutique.jpg",
+      gallery: [
+        { url: "./images/hotels/hotel_boutique.jpg", caption: "Tarihi 19. Yüzyıl Bina & Lobi" },
+        { url: "./images/hotels/room_deluxe.jpg", caption: "Deluxe Çift Kişilik Oda" },
+        { url: "./images/hotels/room_standard.jpg", caption: "Superior Şehir Manzaralı Oda" },
+        { url: "./images/hotels/hotel_modern.jpg", caption: "Ambrosia Çatı Terası & Kahvaltı" }
+      ],
+      checkInTime: "14:00",
+      checkOutTime: "12:00",
+      breakfastInfo: "Zengin açık büfe kahvaltı terasta sunulur (oda seçimine göre dahil)",
+      cityTaxInfo: "Roma şehir vergisi: kişi başı 7,50 € / gece (otelde ödenir)",
+      amenities: ["Ücretsiz Günlük Minibar", "Çatı Terası & Spa", "Yüksek Hızlı Wi-Fi", "7/24 Resepsiyon", "Klima & Ses Yalıtımı", "Bagaj Emaneti"],
+      platformScores: { booking: "9.4/10", google: "4.8/5", tripadvisor: "5.0/5", agoda: "9.3/10" },
+      rooms: [
+        {
+          name: "Superior Çift Kişilik Oda",
+          sizeSqm: 22,
+          bedType: "1 Büyük Çift Kişilik (Queen) veya 2 Tek",
+          maxGuests: 2,
+          priceMultiplier: 1.0,
+          image: "./images/hotels/room_standard.jpg",
+          amenities: ["Ücretsiz Minibar", "Yağmur Duş", "Kasa", "Kahve Makinesi"],
+          breakfastIncluded: true
+        },
+        {
+          name: "Deluxe Geniş Oda",
+          sizeSqm: 28,
+          bedType: "1 King Yatak + Oturma Köşesi",
+          maxGuests: 3,
+          priceMultiplier: 1.24,
+          image: "./images/hotels/room_deluxe.jpg",
+          amenities: ["Balkon / Avlu Görünümü", "Ücretsiz Minibar", "Bornoz & Terlik", "Nespresso"],
+          breakfastIncluded: true
+        },
+        {
+          name: "Junior Süit (Aile / Balayı)",
+          sizeSqm: 36,
+          bedType: "1 King Yatak + Açılır Kanepe",
+          maxGuests: 4,
+          priceMultiplier: 1.52,
+          image: "./images/hotels/room_studio.jpg",
+          amenities: ["Ayrı Oturma Alanı", "Ücretsiz Spa Girişi", "Çift Lavabo", "Geç Çıkış Önceliği"],
+          breakfastIncluded: true
+        }
+      ],
       reviewSummary: "Misafirler ücretsiz günlük minibar, son derece temiz odalar, teras kahvaltısı ve Termini'ye 8 dk yürüme mesafesini övüyor.",
       pros: ["Ücretsiz minibar & zengin kahvaltı", "Termini trenine 8 dk yürüyüş", "Çok yüksek temizlik puanı (9.6)"],
       cons: ["Yüksek sezonda odalar hızlı tükenir"],
@@ -1241,6 +1355,7 @@ window.HOTELS_CATALOG = {
     },
     {
       name: "The Hive Hotel",
+      propertyType: "Otel",
       neighborhood: "Termini / Santa Maria Maggiore",
       address: "Via Torino, 6, Roma",
       stars: 4,
@@ -1250,6 +1365,40 @@ window.HOTELS_CATALOG = {
       nightlyPriceLocal: 155,
       currencyCode: "EUR",
       nightlyPriceTRY: 5890,
+      coverImage: "./images/hotels/hotel_modern.jpg",
+      gallery: [
+        { url: "./images/hotels/hotel_modern.jpg", caption: "Modern Lobi & Panoramik Teras" },
+        { url: "./images/hotels/room_standard.jpg", caption: "Klasik Modern Oda" },
+        { url: "./images/hotels/room_deluxe.jpg", caption: "Executive Teraslı Oda" }
+      ],
+      checkInTime: "15:00",
+      checkOutTime: "11:00",
+      breakfastInfo: "Teras katında İtalyan & uluslararası açık büfe kahvaltı (+18 €)",
+      cityTaxInfo: "Roma şehir vergisi: kişi başı 7,50 € / gece",
+      amenities: ["Panoramik Çatı Restoranı", "Hızlı Wi-Fi", "Asansör", "Klima", "7/24 Resepsiyon", "Ücretsiz Bagaj Odası"],
+      platformScores: { booking: "8.7/10", google: "4.4/5", tripadvisor: "4.5/5", agoda: "8.8/10" },
+      rooms: [
+        {
+          name: "Klasik Çift Kişilik Oda",
+          sizeSqm: 20,
+          bedType: "1 Çift Kişilik veya 2 Tek Yatak",
+          maxGuests: 2,
+          priceMultiplier: 1.0,
+          image: "./images/hotels/room_standard.jpg",
+          amenities: ["Smart TV", "Ses Yalıtımlı Cam", "Çalışma Masası", "Yağmur Duş"],
+          breakfastIncluded: false
+        },
+        {
+          name: "Executive Geniş Oda",
+          sizeSqm: 27,
+          bedType: "1 King Yatak",
+          maxGuests: 3,
+          priceMultiplier: 1.25,
+          image: "./images/hotels/room_deluxe.jpg",
+          amenities: ["Üst Kat Manzara", "Çay & Kahve Seti", "Geniş Banyo", "Kahvaltı Dahil"],
+          breakfastIncluded: true
+        }
+      ],
       reviewSummary: "Modern odaları, ferah teras restoranı ve havalimanı trenine sadece 5 dakikalık konumuyla fiyat/performans lideri.",
       pros: ["Havalimanı trenine 5 dk mesafe", "Modern ve sessiz odalar", "Fiyat/performans çok yüksek"],
       cons: ["Kahvaltı saati 09:00 civarı kalabalık olabiliyor"],
@@ -1257,24 +1406,60 @@ window.HOTELS_CATALOG = {
       freeCancellation: true
     },
     {
-      name: "Hotel Navona",
+      name: "Navona Terrace Loft (Airbnb / Apart)",
+      propertyType: "Apart / Ev",
       neighborhood: "Piazza Navona / Tarihi Merkez",
-      address: "Via dei Sediari, 8, Roma",
-      stars: 3,
-      rating: 8.9,
-      reviewCount: 2190,
+      address: "Via del Governo Vecchio, 42, Roma",
+      stars: 4,
+      rating: 9.2,
+      reviewCount: 640,
       budgetTier: "Orta (₺₺)",
-      nightlyPriceLocal: 168,
+      nightlyPriceLocal: 162,
       currencyCode: "EUR",
-      nightlyPriceTRY: 6380,
-      reviewSummary: "Pantheon ve Navona Meydanı'na 2 dakika mesafede tarihi bina; yürüyerek tüm merkezi gezmek isteyenler çok memnun.",
-      pros: ["Her yere yürüyerek ulaşım", "Güler yüzlü resepsiyon", "Tarihi atmosfer"],
-      cons: ["Tarihi bina nedeniyle bazı odalar kompakt"],
-      airportTransitNote: "Taksi ile 35-40 dk (55 € sabit) veya Termini'den 64/40 nolu otobüs.",
+      nightlyPriceTRY: 6150,
+      coverImage: "./images/hotels/room_studio.jpg",
+      gallery: [
+        { url: "./images/hotels/room_studio.jpg", caption: "Aydınlık Salon & Mutfak Köşesi" },
+        { url: "./images/hotels/room_deluxe.jpg", caption: "Ana Yatak Odası" },
+        { url: "./images/hotels/hotel_boutique.jpg", caption: "Tarihi Roma Sokağı Girişi" }
+      ],
+      checkInTime: "15:00 (Akıllı Şifreli Kendi Kendine Giriş)",
+      checkOutTime: "10:30",
+      breakfastInfo: "Tam donanımlı mutfak, espresso makinesi ve 1 dk mesafede fırınlar",
+      cityTaxInfo: "Roma konaklama vergisi: 6 € / gece",
+      amenities: ["Tam Mutfak & Çamaşır Makinesi", "Akıllı Kapı Şifresi", "Süper Ev Sahibi (Superhost)", "Fiber Wi-Fi", "Klima"],
+      platformScores: { airbnb: "4.92/5", booking: "9.1/10", google: "4.8/5" },
+      rooms: [
+        {
+          name: "Stüdyo Tarihi Daire (1+0)",
+          sizeSqm: 34,
+          bedType: "1 Queen Yatak + Mutfak",
+          maxGuests: 2,
+          priceMultiplier: 1.0,
+          image: "./images/hotels/room_studio.jpg",
+          amenities: ["Tam Mutfak", "Espresso Makinesi", "Çamaşır Makinesi", "Ücretsiz Wi-Fi"],
+          breakfastIncluded: false
+        },
+        {
+          name: "Teraslı 1+1 Aile Dairesi",
+          sizeSqm: 52,
+          bedType: "1 King Yatak + 1 Çift Kişilik Kanepe",
+          maxGuests: 4,
+          priceMultiplier: 1.32,
+          image: "./images/hotels/room_deluxe.jpg",
+          amenities: ["Özel Balkon", "Tam Mutfak", "Bulaşık & Çamaşır Makinesi", "Bebek Yatağı Opsiyonu"],
+          breakfastIncluded: false
+        }
+      ],
+      reviewSummary: "Pantheon ve Piazza Navona'ya 2 dk mesafede, Superhost onaylı, mutfaklı ve çamaşır makineli tertemiz daire.",
+      pros: ["Mutfak sayesinde yemek bütçesinden tasarruf", "Her yere yürüyerek 5-15 dk", "Temassız 7/24 şifreli giriş"],
+      cons: ["Tarihi binada asansör 1. kattan başlıyor"],
+      airportTransitNote: "Termini'den 40/64 nolu otobüs veya direkt 55 € sabit taksi.",
       freeCancellation: true
     },
     {
       name: "The RomeHello Hostel & Private Rooms",
+      propertyType: "Hostel / Ekonomik",
       neighborhood: "Repubblica / Merkez",
       address: "Via Torino, 45, Roma",
       stars: 3,
@@ -1284,6 +1469,39 @@ window.HOTELS_CATALOG = {
       nightlyPriceLocal: 92,
       currencyCode: "EUR",
       nightlyPriceTRY: 3495,
+      coverImage: "./images/hotels/room_standard.jpg",
+      gallery: [
+        { url: "./images/hotels/room_standard.jpg", caption: "Özel Banyolu Çift Kişilik Oda" },
+        { url: "./images/hotels/hotel_modern.jpg", caption: "Ortak Avlu & Sosyal Alan" }
+      ],
+      checkInTime: "14:00",
+      checkOutTime: "10:00",
+      breakfastInfo: "Uygun fiyatlı kafeterya kahvaltısı (8 €) & ücretsiz ortak mutfak",
+      cityTaxInfo: "Roma şehir vergisi: 5 € / gece",
+      amenities: ["Özel Banyolu Odalar", "7/24 Güvenlik & Resepsiyon", "Ücretsiz Ortak Mutfak", "Avlu Kafe", "Ücretsiz Bagaj Kilidi"],
+      platformScores: { hostelworld: "9.4/10", booking: "9.1/10", google: "4.7/5", tripadvisor: "4.5/5" },
+      rooms: [
+        {
+          name: "Özel Banyolu Ekonomik Çift Kişilik Oda",
+          sizeSqm: 16,
+          bedType: "1 Çift Kişilik veya 2 Tek Yatak",
+          maxGuests: 2,
+          priceMultiplier: 1.0,
+          image: "./images/hotels/room_standard.jpg",
+          amenities: ["Özel Banyo", "Klima", "Kilitli Dolap", "Hızlı Wi-Fi"],
+          breakfastIncluded: false
+        },
+        {
+          name: "4 Kişilik Özel Aile / Arkadaş Odası",
+          sizeSqm: 24,
+          bedType: "1 Çift Kişilik + 1 Ranza",
+          maxGuests: 4,
+          priceMultiplier: 1.38,
+          image: "./images/hotels/room_studio.jpg",
+          amenities: ["Özel Banyo", "Okuma Lambaları", "USB Prizler", "Ortak Mutfak Erişimi"],
+          breakfastIncluded: false
+        }
+      ],
       reviewSummary: "Özel banyolu odaları ve tertemiz ortak alanlarıyla bütçe dostu en yüksek puanlı tesislerden biri.",
       pros: ["Bütçe dostu özel odalar", "9.3 temizlik & güvenlik puanı", "Metroya 3 dk yürüyüş"],
       cons: ["Hafta sonları 2 hafta önceden dolabiliyor"],
@@ -1294,6 +1512,7 @@ window.HOTELS_CATALOG = {
   paris: [
     {
       name: "Hôtel Malte - Astotel",
+      propertyType: "Otel",
       neighborhood: "2. Bölge / Louvre & Opéra",
       address: "63 Rue de Richelieu, Paris",
       stars: 4,
@@ -1303,6 +1522,40 @@ window.HOTELS_CATALOG = {
       nightlyPriceLocal: 260,
       currencyCode: "EUR",
       nightlyPriceTRY: 9880,
+      coverImage: "./images/hotels/hotel_boutique.jpg",
+      gallery: [
+        { url: "./images/hotels/hotel_boutique.jpg", caption: "17. Yüzyıl Cephe & Şık Lobi" },
+        { url: "./images/hotels/room_deluxe.jpg", caption: "Deluxe Çift Kişilik Oda" },
+        { url: "./images/hotels/room_standard.jpg", caption: "Avlu Manzaralı Sessiz Oda" }
+      ],
+      checkInTime: "15:00",
+      checkOutTime: "12:00",
+      breakfastInfo: "Açık büfe kahvaltı + her öğleden sonra TÜM Astotel otellerinde ücretsiz atıştırmalık & içecek barı",
+      cityTaxInfo: "Paris konaklama vergisi: kişi başı 8,13 € / gece",
+      amenities: ["Ücretsiz Öğleden Sonra Open-Bar", "Ücretsiz Alkolsüz Minibar", "İç Avlu", "Klima", "7/24 Resepsiyon"],
+      platformScores: { booking: "9.2/10", google: "4.7/5", tripadvisor: "5.0/5", hotelscom: "9.4/10" },
+      rooms: [
+        {
+          name: "Klasik Avlu Odası",
+          sizeSqm: 18,
+          bedType: "1 Queen Yatak",
+          maxGuests: 2,
+          priceMultiplier: 1.0,
+          image: "./images/hotels/room_standard.jpg",
+          amenities: ["Ücretsiz Minibar", "Sessiz Avlu", "Klima", "L'Occitane Ürünleri"],
+          breakfastIncluded: true
+        },
+        {
+          name: "Deluxe / Dubleks Aile Odası",
+          sizeSqm: 28,
+          bedType: "1 King Yatak + Çekyat",
+          maxGuests: 4,
+          priceMultiplier: 1.35,
+          image: "./images/hotels/room_deluxe.jpg",
+          amenities: ["Geniş Yaşam Alanı", "Ücretsiz Open-Bar", "Nespresso", "Küvet & Duş"],
+          breakfastIncluded: true
+        }
+      ],
       reviewSummary: "Louvre'a 6 dk yürüyüş, öğleden sonra ücretsiz açık büfe atıştırmalık ikramı ve kusursuz temizlik yorumlarıyla öne çıkıyor.",
       pros: ["Louvre'a 6 dk yürüyüş", "Ücretsiz öğleden sonra ikram barı", "Sessiz avlu odaları"],
       cons: ["Fiyatlar fuar dönemlerinde artabilir"],
@@ -1311,6 +1564,7 @@ window.HOTELS_CATALOG = {
     },
     {
       name: "CitizenM Paris Gare de Lyon",
+      propertyType: "Otel",
       neighborhood: "Gare de Lyon / 12. Bölge",
       address: "8 Rue Van Gogh, Paris",
       stars: 4,
@@ -1320,14 +1574,79 @@ window.HOTELS_CATALOG = {
       nightlyPriceLocal: 175,
       currencyCode: "EUR",
       nightlyPriceTRY: 6650,
+      coverImage: "./images/hotels/hotel_modern.jpg",
+      gallery: [
+        { url: "./images/hotels/hotel_modern.jpg", caption: "16. Kat Panoramik CloudM Lounge" },
+        { url: "./images/hotels/room_standard.jpg", caption: "Akıllı Tablet Kontrollü King Oda" }
+      ],
+      checkInTime: "14:00 (1 Dk Kiosk Girişi)",
+      checkOutTime: "11:00",
+      breakfastInfo: "Sıcak & taze kruvasanlı büfe kahvaltı (+20 €)",
+      cityTaxInfo: "Paris konaklama vergisi: 8,13 € / gece",
+      amenities: ["Panoramik Seine Manzarası", "iPad Oda Kontrolü", "Dev XL King Yatak", "7/24 Kafe & Bar", "Ultra Hızlı Wi-Fi"],
+      platformScores: { booking: "8.8/10", google: "4.6/5", expedia: "9.0/10", agoda: "8.9/10" },
+      rooms: [
+        {
+          name: "Akıllı XL King Oda (Şehir Manzaralı)",
+          sizeSqm: 15,
+          bedType: "1 Dev XL King Yatak (200x200 cm)",
+          maxGuests: 2,
+          priceMultiplier: 1.0,
+          image: "./images/hotels/room_standard.jpg",
+          amenities: ["iPad Işık/Perde Kontrolü", "Yağmur Duş", "Karartma Perde", "Chromecast TV"],
+          breakfastIncluded: false
+        }
+      ],
       reviewSummary: "Dev king-size yatak, tablet kontrollü akıllı oda sistemi ve 16. kat Seine manzaralı barıyla genç ve modern gezginlerin favorisi.",
       pros: ["Panoramik Paris manzarası", "Ultra temiz akıllı odalar", "Metro 1 & RER A'ya 2 dk"],
-      cons: ["Odalar tek standart boyutta (14 m²)"],
+      cons: ["Odalar tek standart boyutta (15 m²)"],
       airportTransitNote: "RER B → Châtelet → RER A (1 durak) ile 45 dk.",
       freeCancellation: true
     },
     {
+      name: "Le Marais Chic Studio (Airbnb / Apart)",
+      propertyType: "Apart / Ev",
+      neighborhood: "Le Marais / 3. Bölge",
+      address: "Rue de Bretagne, Paris",
+      stars: 4,
+      rating: 9.0,
+      reviewCount: 410,
+      budgetTier: "Orta (₺₺)",
+      nightlyPriceLocal: 168,
+      currencyCode: "EUR",
+      nightlyPriceTRY: 6380,
+      coverImage: "./images/hotels/room_studio.jpg",
+      gallery: [
+        { url: "./images/hotels/room_studio.jpg", caption: "Paris Çatı Pencereli Stüdyo" },
+        { url: "./images/hotels/room_deluxe.jpg", caption: "Yatak Alanı & Fransız Balkon" }
+      ],
+      checkInTime: "15:00",
+      checkOutTime: "11:00",
+      breakfastInfo: "Tam mutfak; alt sokakta Paris'in en ünlü fırınları ve Marché des Enfants Rouges pazarı",
+      cityTaxInfo: "Airbnb fiyata vergiyi otomatik dahil eder",
+      amenities: ["Tam Mutfak", "Süper Ev Sahibi", "Çamaşır Makinesi", "Hızlı Fiber Wi-Fi", "Sessiz İç Avlu"],
+      platformScores: { airbnb: "4.89/5", booking: "8.9/10", google: "4.7/5" },
+      rooms: [
+        {
+          name: "Le Marais Aydınlık Stüdyo Daire",
+          sizeSqm: 29,
+          bedType: "1 Queen Yatak",
+          maxGuests: 2,
+          priceMultiplier: 1.0,
+          image: "./images/hotels/room_studio.jpg",
+          amenities: ["Nespresso", "İndüksiyon Ocak", "Kurutmalı Çamaşır Makinesi", "Ütü"],
+          breakfastIncluded: false
+        }
+      ],
+      reviewSummary: "Paris'in en güvenli ve şık semti Le Marais'de, kafe ve fırınların ortasında ev rahatlığında konaklama.",
+      pros: ["Harika yürüyüş lokasyonu", "Ev rahatlığında mutfak", "Çok yüksek temizlik yorumları"],
+      cons: ["Paris apartmanları merdivenli olabilir"],
+      airportTransitNote: "CDG'den RER B ile Châtelet'e inip 12 dk yürüyüş veya Metro 1.",
+      freeCancellation: true
+    },
+    {
       name: "Ibis Styles Paris Bercy",
+      propertyType: "Hostel / Ekonomik",
       neighborhood: "Bercy / 12. Bölge",
       address: "77 Rue de Bercy, Paris",
       stars: 3,
@@ -1337,6 +1656,29 @@ window.HOTELS_CATALOG = {
       nightlyPriceLocal: 118,
       currencyCode: "EUR",
       nightlyPriceTRY: 4480,
+      coverImage: "./images/hotels/room_standard.jpg",
+      gallery: [
+        { url: "./images/hotels/room_standard.jpg", caption: "Standart Modern Oda" },
+        { url: "./images/hotels/hotel_modern.jpg", caption: "Renkli Lobi & Kahvaltı Salonu" }
+      ],
+      checkInTime: "14:00",
+      checkOutTime: "12:00",
+      breakfastInfo: "Açık büfe kahvaltı tüm oda fiyatlarına DAHİLDİR",
+      cityTaxInfo: "Paris konaklama vergisi: 5,20 € / gece",
+      amenities: ["Kahvaltı Dahil", "Metro 14'e 2 Dk", "Klima", "7/24 Resepsiyon", "Aile Odaları"],
+      platformScores: { booking: "8.4/10", hotelscom: "8.6/10", google: "4.2/5", agoda: "8.5/10" },
+      rooms: [
+        {
+          name: "Standart Oda (Kahvaltı Dahil)",
+          sizeSqm: 16,
+          bedType: "1 Çift Kişilik veya 2 Tek Yatak",
+          maxGuests: 2,
+          priceMultiplier: 1.0,
+          image: "./images/hotels/room_standard.jpg",
+          amenities: ["Kahvaltı Dahil", "Klima", "Wi-Fi", "Özel Banyo"],
+          breakfastIncluded: true
+        }
+      ],
       reviewSummary: "Kahvaltı dahil uygun fiyat, Metro 14 (otomatik hızlı hat) ile Louvre ve Châtelet'e 8 dakikada ulaşım avantajı.",
       pros: ["Kahvaltı fiyata dahil", "Metro 14 ile hızlı merkez ulaşımı", "Güvenli ve sakin çevre"],
       cons: ["Merkeze yürümek yerine metro kullanmak gerekir"],
@@ -1347,6 +1689,7 @@ window.HOTELS_CATALOG = {
   tokyo: [
     {
       name: "Hotel Gracery Shinjuku",
+      propertyType: "Otel",
       neighborhood: "Shinjuku",
       address: "1-19-1 Kabukicho, Shinjuku, Tokyo",
       stars: 4,
@@ -1356,6 +1699,40 @@ window.HOTELS_CATALOG = {
       nightlyPriceLocal: 24000,
       currencyCode: "JPY",
       nightlyPriceTRY: 5600,
+      coverImage: "./images/hotels/hotel_tokyo.jpg",
+      gallery: [
+        { url: "./images/hotels/hotel_tokyo.jpg", caption: "8. Kat Yüksek Lobi & Tokyo Manzarası" },
+        { url: "./images/hotels/room_standard.jpg", caption: "Japon Banyolu Çift Kişilik Oda" },
+        { url: "./images/hotels/room_deluxe.jpg", caption: "Yüksek Kat Şehir Manzaralı Oda" }
+      ],
+      checkInTime: "14:00",
+      checkOutTime: "11:00",
+      breakfastInfo: "Japon & Batı açık büfe kahvaltı (+2.800 ¥)",
+      cityTaxInfo: "Tokyo konaklama vergisi: 200 ¥ / gece",
+      amenities: ["Ayrı Japon Küvet & Duş", "Godzilla Terası", "Hava Temizleyici", "7-Eleven Alt Katta", "İngilizce 7/24 Resepsiyon"],
+      platformScores: { agoda: "9.0/10", booking: "8.9/10", google: "4.5/5", tripadvisor: "4.5/5" },
+      rooms: [
+        {
+          name: "Standart Çift Kişilik Oda (Ayrı Banyo)",
+          sizeSqm: 18,
+          bedType: "1 Çift Kişilik Yatak",
+          maxGuests: 2,
+          priceMultiplier: 1.0,
+          image: "./images/hotels/room_standard.jpg",
+          amenities: ["Derin Japon Küveti", "Akıllı Klozet", "Pijama & Terlik", "Nemlendirici"],
+          breakfastIncluded: false
+        },
+        {
+          name: "Twin / Yüksek Kat Manzara Odası",
+          sizeSqm: 24,
+          bedType: "2 Geniş Tek Yatak",
+          maxGuests: 2,
+          priceMultiplier: 1.28,
+          image: "./images/hotels/room_deluxe.jpg",
+          amenities: ["20+ Kat Panoramik Manzara", "Geniş Valiz Alanı", "Kahve Seti", "Ücretsiz Wi-Fi"],
+          breakfastIncluded: true
+        }
+      ],
       reviewSummary: "Godzilla terasıyla ünlü, tertemiz Japon banyosu ve Shinjuku istasyonuna 5 dk mesafesiyle en çok tercih edilen otel.",
       pros: ["Shinjuku tren/metro merkezine 5 dk", "Ayrı banyo & tuvalet düzeni", "Yüksek temizlik puanı"],
       cons: ["Akşamları çevre sokaklar oldukça hareketli"],
@@ -1364,6 +1741,7 @@ window.HOTELS_CATALOG = {
     },
     {
       name: "Mitsui Garden Hotel Ginza Premier",
+      propertyType: "Otel",
       neighborhood: "Ginza",
       address: "8-13-1 Ginza, Chuo-ku, Tokyo",
       stars: 4,
@@ -1373,6 +1751,40 @@ window.HOTELS_CATALOG = {
       nightlyPriceLocal: 38000,
       currencyCode: "JPY",
       nightlyPriceTRY: 8850,
+      coverImage: "./images/hotels/hotel_tokyo.jpg",
+      gallery: [
+        { url: "./images/hotels/hotel_tokyo.jpg", caption: "16. Kat Gökyüzü Lobisi" },
+        { url: "./images/hotels/room_deluxe.jpg", caption: "Tokyo Kulesi Manzaralı Oda" },
+        { url: "./images/hotels/room_standard.jpg", caption: "View Bath (Manzaralı Banyo) Odası" }
+      ],
+      checkInTime: "15:00",
+      checkOutTime: "12:00",
+      breakfastInfo: "Ünlü taze krep ve Japon kahvaltı büfesi (+3.300 ¥)",
+      cityTaxInfo: "Tokyo konaklama vergisi: 200 ¥ / gece",
+      amenities: ["Tokyo Kulesi Manzarası", "16. Kat Sky Lobby", "Çok Sessiz Ginza Konumu", "Bagaj Kargo Servisi (Takkyubin)"],
+      platformScores: { agoda: "9.2/10", booking: "9.1/10", google: "4.6/5", expedia: "9.2/10" },
+      rooms: [
+        {
+          name: "Moderate Queen (Yüksek Kat)",
+          sizeSqm: 21,
+          bedType: "1 Queen Yatak",
+          maxGuests: 2,
+          priceMultiplier: 1.0,
+          image: "./images/hotels/room_standard.jpg",
+          amenities: ["Yüksek Kat Şehir Manzarası", "Nespresso", "İtalyan Tasarım Banyo"],
+          breakfastIncluded: false
+        },
+        {
+          name: "View Bath Deluxe (Tokyo Kulesi Manzaralı)",
+          sizeSqm: 28,
+          bedType: "1 King veya 2 Tek Yatak",
+          maxGuests: 3,
+          priceMultiplier: 1.35,
+          image: "./images/hotels/room_deluxe.jpg",
+          amenities: ["Cam Kenarı Manzara Küveti", "Tokyo Kulesi Görünümü", "Kahvaltı Dahil"],
+          breakfastIncluded: true
+        }
+      ],
       reviewSummary: "Tokyo Kulesi manzaralı yüksek kat odaları, şık Ginza konumu ve sessiz atmosferiyle balayı ve aileler için mükemmel.",
       pros: ["Tokyo Kulesi manzaralı odalar", "Çok sakin ve güvenli Ginza bölgesi", "Mükemmel servis kalitesi"],
       cons: ["Çiçek açma (Sakura) döneminde çok erken dolar"],
@@ -1380,7 +1792,49 @@ window.HOTELS_CATALOG = {
       freeCancellation: true
     },
     {
+      name: "MIMARU Tokyo Shinjuku West (Apart Otel)",
+      propertyType: "Apart / Ev",
+      neighborhood: "Nishi-Shinjuku",
+      address: "3-3-11 Nishi-Shinjuku, Tokyo",
+      stars: 4,
+      rating: 9.2,
+      reviewCount: 1850,
+      budgetTier: "Orta (₺₺)",
+      nightlyPriceLocal: 31000,
+      currencyCode: "JPY",
+      nightlyPriceTRY: 7220,
+      coverImage: "./images/hotels/room_studio.jpg",
+      gallery: [
+        { url: "./images/hotels/room_studio.jpg", caption: "40 m² Geniş Mutfaklı Aile Dairesi" },
+        { url: "./images/hotels/room_deluxe.jpg", caption: "Yatak Odası & Yemek Masası" }
+      ],
+      checkInTime: "15:00",
+      checkOutTime: "11:00",
+      breakfastInfo: "Tam donanımlı mutfak (ocak, mikrodalga, büyük buzdolabı, yemek takımı)",
+      cityTaxInfo: "Tokyo konaklama vergisi: 200 ¥ / gece",
+      amenities: ["40 m² Geniş Alan (Tokyo'da Nadir!)", "Tam Mutfak", "4 Kişiye Kadar Konaklama", "Çok Dilli Resepsiyon", "Çamaşırhane"],
+      platformScores: { booking: "9.2/10", agoda: "9.3/10", airbnb: "4.91/5", google: "4.7/5" },
+      rooms: [
+        {
+          name: "4 Kişilik Aile Apart Dairesi",
+          sizeSqm: 40,
+          bedType: "2 Tek Yatak + 1 Ranza + Yemek Alanı",
+          maxGuests: 4,
+          priceMultiplier: 1.0,
+          image: "./images/hotels/room_studio.jpg",
+          amenities: ["Tam Mutfak", "Ayrı Küvet & Tuvalet", "Geniş Valiz Alanı", "Ücretsiz Wi-Fi"],
+          breakfastIncluded: false
+        }
+      ],
+      reviewSummary: "Tokyo'daki küçük otel odalarının aksine 40 m² geniş mutfaklı daireleriyle aileler ve 3-4 kişilik gruplar için eşsiz.",
+      pros: ["Tokyo standartlarının 2 katı genişlik", "Tam donanımlı mutfak", "Aileler için çok ekonomik"],
+      cons: ["Shinjuku istasyonuna 10 dk sakin yürüyüş"],
+      airportTransitNote: "Haneda Limousine Bus → Shinjuku West durağından 8 dk.",
+      freeCancellation: true
+    },
+    {
       name: "Sotetsu Fresa Inn Higashi-Shinjuku",
+      propertyType: "Hostel / Ekonomik",
       neighborhood: "Higashi-Shinjuku",
       address: "7-27-9 Shinjuku, Tokyo",
       stars: 3,
@@ -1390,6 +1844,29 @@ window.HOTELS_CATALOG = {
       nightlyPriceLocal: 14500,
       currencyCode: "JPY",
       nightlyPriceTRY: 3380,
+      coverImage: "./images/hotels/room_standard.jpg",
+      gallery: [
+        { url: "./images/hotels/room_standard.jpg", caption: "Tertemiz Kompakt Oda" },
+        { url: "./images/hotels/hotel_tokyo.jpg", caption: "Self Check-in Lobisi & Bakım Barı" }
+      ],
+      checkInTime: "15:00",
+      checkOutTime: "11:00",
+      breakfastInfo: "Alt katta uygun fiyatlı Japon/Batı kahvaltı kafesi (+1.400 ¥)",
+      cityTaxInfo: "Tokyo konaklama vergisi: 100-200 ¥ / gece",
+      amenities: ["Metro B2 Çıkışına 1 Dk", "Ücretsiz Bakım Ürünleri Barı", "Bozuk Paralı Çamaşır Makinesi", "Hızlı Kiosk Giriş"],
+      platformScores: { agoda: "8.7/10", booking: "8.6/10", google: "4.3/5" },
+      rooms: [
+        {
+          name: "Kompakt Çift Kişilik Oda",
+          sizeSqm: 13,
+          bedType: "1 Semi-Double Yatak (140 cm)",
+          maxGuests: 2,
+          priceMultiplier: 1.0,
+          image: "./images/hotels/room_standard.jpg",
+          amenities: ["Hava Temizleyici", "Özel Banyo", "Pijama", "Hızlı Wi-Fi"],
+          breakfastIncluded: false
+        }
+      ],
       reviewSummary: "Metro çıkışının tam dibinde, ücretsiz kişisel bakım ürünleri barı ve tertemiz ekonomik odalarıyla övgü alıyor.",
       pros: ["Metro çıkışına 1 dk", "Çok uygun fiyat/kalite", "Lobide ücretsiz bakım ürünleri"],
       cons: ["Büyük valizler için oda alanı kompakt"],
@@ -1400,6 +1877,7 @@ window.HOTELS_CATALOG = {
   londra: [
     {
       name: "Premier Inn London County Hall",
+      propertyType: "Otel",
       neighborhood: "South Bank / London Eye",
       address: "Belvedere Road, London SE1 7PB",
       stars: 3,
@@ -1409,6 +1887,40 @@ window.HOTELS_CATALOG = {
       nightlyPriceLocal: 165,
       currencyCode: "GBP",
       nightlyPriceTRY: 7600,
+      coverImage: "./images/hotels/hotel_boutique.jpg",
+      gallery: [
+        { url: "./images/hotels/hotel_boutique.jpg", caption: "Tarihi County Hall Binası" },
+        { url: "./images/hotels/room_deluxe.jpg", caption: "Premier Plus Geniş Oda" },
+        { url: "./images/hotels/room_standard.jpg", caption: "Standart Aile Odası" }
+      ],
+      checkInTime: "15:00",
+      checkOutTime: "12:00",
+      breakfastInfo: "Tam İngiliz & kontinental açık büfe (16 yaş altı 2 çocuk ücretsiz!)",
+      cityTaxInfo: "İngiltere'de ekstra şehir vergisi yoktur (KDV fiyata dahildir)",
+      amenities: ["Big Ben'e 4 Dk Yürüyüş", "Hypnos Ortopedik Yataklar", "Çocuklara Ücretsiz Kahvaltı", "7/24 Resepsiyon", "Bagaj Odası"],
+      platformScores: { tripadvisor: "4.5/5", google: "4.6/5", booking: "8.9/10", hotelscom: "9.0/10" },
+      rooms: [
+        {
+          name: "Standart Çift Kişilik / Aile Odası",
+          sizeSqm: 20,
+          bedType: "1 Hypnos King Yatak (+ isteğe bağlı 2 çocuk yatağı)",
+          maxGuests: 4,
+          priceMultiplier: 1.0,
+          image: "./images/hotels/room_standard.jpg",
+          amenities: ["Karartma Perde", "Çay & Kahve Seti", "Klima", "Ücretsiz Wi-Fi"],
+          breakfastIncluded: false
+        },
+        {
+          name: "Premier Plus Oda",
+          sizeSqm: 24,
+          bedType: "1 Hypnos King Yatak",
+          maxGuests: 2,
+          priceMultiplier: 1.22,
+          image: "./images/hotels/room_deluxe.jpg",
+          amenities: ["Nespresso Makinesi", "Mini Buzdolabı", "Yüksek Hızlı Ultimate Wi-Fi", "Yağmur Duş"],
+          breakfastIncluded: true
+        }
+      ],
       reviewSummary: "Big Ben ve London Eye'ın tam yanında, geniş rahat yatakları ve çocuklara ücretsiz kahvaltı avantajıyla rekor puanlı.",
       pros: ["Big Ben'e 4 dk yürüyüş", "Çok rahat yataklar", "Waterloo istasyonuna 3 dk"],
       cons: ["Hafta sonları hızlı tükenir"],
@@ -1416,7 +1928,49 @@ window.HOTELS_CATALOG = {
       freeCancellation: true
     },
     {
+      name: "Soho Boutique Flat (Airbnb / Apart)",
+      propertyType: "Apart / Ev",
+      neighborhood: "Soho / Covent Garden",
+      address: "Berwick Street, London W1F",
+      stars: 4,
+      rating: 9.0,
+      reviewCount: 520,
+      budgetTier: "Üst Segment (₺₺₺)",
+      nightlyPriceLocal: 195,
+      currencyCode: "GBP",
+      nightlyPriceTRY: 8970,
+      coverImage: "./images/hotels/room_studio.jpg",
+      gallery: [
+        { url: "./images/hotels/room_studio.jpg", caption: "Soho Aydınlık Salon & Mutfak" },
+        { url: "./images/hotels/room_deluxe.jpg", caption: "Yatak Odası" }
+      ],
+      checkInTime: "15:00",
+      checkOutTime: "11:00",
+      breakfastInfo: "Tam mutfak; alt katta Soho'nun en sevilen kahvecileri",
+      cityTaxInfo: "Ekstra şehir vergisi yok",
+      amenities: ["Tam Mutfak", "Tottenham Court Rd Elizabeth Line'a 4 Dk", "Çamaşır & Kurutma", "Fiber Wi-Fi"],
+      platformScores: { airbnb: "4.88/5", booking: "9.0/10", google: "4.7/5" },
+      rooms: [
+        {
+          name: "1+1 Merkez Soho Dairesi",
+          sizeSqm: 44,
+          bedType: "1 King Yatak + Salon Kanepe",
+          maxGuests: 3,
+          priceMultiplier: 1.0,
+          image: "./images/hotels/room_studio.jpg",
+          amenities: ["Tam Mutfak", "Akıllı TV", "Çamaşır Makinesi", "Self Check-in"],
+          breakfastIncluded: false
+        }
+      ],
+      reviewSummary: "Heathrow'dan Elizabeth Line ile 32 dakikada kapısına inilen, Oxford Street ve tiyatrolara yürüme mesafesinde şık daire.",
+      pros: ["Elizabeth Line'a 4 dk yürüyüş", "Tam mutfak & geniş yaşam alanı", "Soho kalbinde"],
+      cons: ["Cuma-Cumartesi akşamları sokak hareketli olabilir"],
+      airportTransitNote: "Heathrow'dan Elizabeth Line (Tottenham Court Rd) 32 dk direkt.",
+      freeCancellation: true
+    },
+    {
       name: "Point A Hotel London Westminster",
+      propertyType: "Hostel / Ekonomik",
       neighborhood: "Westminster / Lambeth",
       address: "118-120 Westminster Bridge Rd, London",
       stars: 3,
@@ -1426,6 +1980,29 @@ window.HOTELS_CATALOG = {
       nightlyPriceLocal: 112,
       currencyCode: "GBP",
       nightlyPriceTRY: 5150,
+      coverImage: "./images/hotels/hotel_modern.jpg",
+      gallery: [
+        { url: "./images/hotels/hotel_modern.jpg", caption: "Modern Lobi & Kahve Alanı" },
+        { url: "./images/hotels/room_standard.jpg", caption: "Kompakt Özel Banyolu Oda" }
+      ],
+      checkInTime: "15:00",
+      checkOutTime: "11:00",
+      breakfastInfo: "Kontinental kahvaltı (+11 £)",
+      cityTaxInfo: "Ekstra şehir vergisi yok",
+      amenities: ["Hızlı Wi-Fi", "Mood Aydınlatma", "7/24 Resepsiyon", "Lambeth North Metrosuna 2 Dk"],
+      platformScores: { booking: "8.5/10", expedia: "8.6/10", google: "4.3/5", agoda: "8.5/10" },
+      rooms: [
+        {
+          name: "Kompakt Çift Kişilik Oda (Pencereli)",
+          sizeSqm: 13,
+          bedType: "1 Çift Kişilik Yatak",
+          maxGuests: 2,
+          priceMultiplier: 1.0,
+          image: "./images/hotels/room_standard.jpg",
+          amenities: ["Klima", "Güçlü Duş", "USB Prizler", "Kasa"],
+          breakfastIncluded: false
+        }
+      ],
       reviewSummary: "Londra merkezde temiz, modern ve bütçeyi yormayan en iyi konumlu otellerden biri.",
       pros: ["Merkeze yürüme mesafesi", "Hızlı Wi-Fi ve temiz odalar", "Uygun Londra fiyatı"],
       cons: ["Penceresiz ekonomik oda seçeneğine dikkat edin"],

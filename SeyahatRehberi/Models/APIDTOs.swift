@@ -270,9 +270,26 @@ enum HotelAvailabilityStatus: String, Codable, Sendable {
     case full = "Dolu"
 }
 
+struct HotelRoomDTO: Codable, Identifiable, Hashable, Sendable {
+    var id: UUID = UUID()
+    let name: String
+    let sizeSqm: Int
+    let bedType: String
+    let maxGuests: Int
+    let nightlyPriceLocal: Double
+    let nightlyPriceTRY: Double
+    let breakfastIncluded: Bool
+    let amenities: [String]
+
+    enum CodingKeys: String, CodingKey {
+        case name, sizeSqm, bedType, maxGuests, nightlyPriceLocal, nightlyPriceTRY, breakfastIncluded, amenities
+    }
+}
+
 struct HotelRecommendationDTO: Codable, Identifiable, Hashable, Sendable {
     var id: UUID = UUID()
     let name: String
+    var propertyType: String?
     let neighborhood: String
     let address: String
     let stars: Int
@@ -287,13 +304,19 @@ struct HotelRecommendationDTO: Codable, Identifiable, Hashable, Sendable {
     let cons: [String]
     let airportTransitNote: String
     let freeCancellation: Bool
+    var checkInTime: String?
+    var checkOutTime: String?
+    var breakfastInfo: String?
+    var amenities: [String]?
+    var rooms: [HotelRoomDTO]?
     var availabilityStatus: HotelAvailabilityStatus = .available
     var availabilityLabel: String = "Müsait"
 
     enum CodingKeys: String, CodingKey {
-        case name, neighborhood, address, stars, rating, reviewCount
+        case name, propertyType, neighborhood, address, stars, rating, reviewCount
         case budgetTier, nightlyPriceLocal, currencyCode, nightlyPriceTRY
         case reviewSummary, pros, cons, airportTransitNote, freeCancellation
+        case checkInTime, checkOutTime, breakfastInfo, amenities, rooms
     }
 }
 

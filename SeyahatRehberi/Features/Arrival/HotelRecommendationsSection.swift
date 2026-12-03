@@ -95,6 +95,9 @@ struct HotelRecommendationsSection: View {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
                         BadgePill(hotel.availabilityLabel, color: availColor)
+                        if let propType = hotel.propertyType, !propType.isEmpty {
+                            BadgePill(propType, color: AppTheme.accent)
+                        }
                         BadgePill(hotel.budgetTier.shortSymbol, color: AppTheme.primary)
                         if hotel.freeCancellation {
                             BadgePill("Ücretsiz İptal", color: AppTheme.success)
@@ -141,6 +144,18 @@ struct HotelRecommendationsSection: View {
             .padding(10)
             .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
 
+            if let checkIn = hotel.checkInTime, let checkOut = hotel.checkOutTime {
+                Label("Giriş: \(checkIn) • Çıkış: \(checkOut)", systemImage: "clock")
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(.secondary)
+            }
+
+            if let breakfast = hotel.breakfastInfo, !breakfast.isEmpty {
+                Label(breakfast, systemImage: "cup.and.saucer.fill")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+
             Text(hotel.reviewSummary)
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -151,22 +166,55 @@ struct HotelRecommendationsSection: View {
                     .foregroundStyle(AppTheme.success)
             }
 
-            HStack(spacing: 8) {
-                Button {
-                    viewModel.selectHotelAsDestination(hotel)
-                } label: {
-                    Text("Bu Oteli Seç")
-                        .font(.caption.weight(.semibold))
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
+            if let rooms = hotel.rooms, !rooms.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Oda Seçenekleri ve Özellikleri")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(.primary)
 
-                if let url = viewModel.bookingLiveURL(for: hotel) {
-                    Link(destination: url) {
-                        Label("Canlı Kontrol", systemImage: "arrow.up.right.square")
-                            .font(.caption.weight(.semibold))
+                    ForEach(rooms) { room in
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack {
+                                Text(room.name)
+                                    .font(.caption.weight(.semibold))
+                                Spacer()
+                                Text("\(Int(room.nightlyPriceLocal)) \(hotel.currencyCode)/gece")
+                                    .font(.caption2.weight(.bold))
+                                    .foregroundStyle(AppTheme.primary)
+                            }
+                            Text("\(room.sizeSqm) m² • \(room.bedType) • Maks. \(room.maxGuests) kişi\(room.breakfastIncluded ? " • Kahvaltı Dahil" : "")")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                            if !room.amenities.isEmpty {
+                                Text(room.amenities.joined(separator: " · "))
+                                    .font(.caption2)
+                                    .foregroundStyle(AppTheme.accent)
+                            }
+                        }
+                        .padding(8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 8))
                     }
-                    .buttonStyle(.bordered)
+                }
+            }
+
+            Button {
+                viewModel.selectHotelAsDestination(hotel)
+            } label: {
+                Text("Bu Tesisi Seç (Varış Adresi Yap)")
+                    .font(.caption.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    platformLinkChip(title: "Booking", hotel: hotel, key: "booking")
+                    platformLinkChip(title: "Airbnb", hotel: hotel, key: "airbnb")
+                    platformLinkChip(title: "Google", hotel: hotel, key: "google")
+                    platformLinkChip(title: "Agoda", hotel: hotel, key: "agoda")
+                    platformLinkChip(title: "Hotels.com", hotel: hotel, key: "hotelscom")
+                    platformLinkChip(title: "Tripadvisor", hotel: hotel, key: "tripadvisor")
                 }
             }
         }
@@ -176,5 +224,17 @@ struct HotelRecommendationsSection: View {
             RoundedRectangle(cornerRadius: 14)
                 .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
         )
+    }
+
+    @ViewBuilder
+    private func platformLinkChip(title: String, hotel: HotelRecommendationDTO, key: String) -> some View {
+        if let url = viewModel.platformURL(for: hotel, platform: key) {
+            Link(destination: url) {
+                Label(title, systemImage: "arrow.up.right")
+                    .font(.caption2.weight(.semibold))
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+        }
     }
 }

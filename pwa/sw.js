@@ -1,4 +1,4 @@
-const CACHE_NAME = 'seyahat-rehberi-v6';
+const CACHE_NAME = 'seyahat-rehberi-v7';
 const APP_SHELL = [
   './',
   './index.html',
@@ -8,7 +8,13 @@ const APP_SHELL = [
   './manifest.json',
   './icons/apple-touch-icon.png',
   './icons/icon-192.png',
-  './icons/icon-512.png'
+  './icons/icon-512.png',
+  './images/hotels/hotel_boutique.jpg',
+  './images/hotels/hotel_modern.jpg',
+  './images/hotels/hotel_tokyo.jpg',
+  './images/hotels/room_deluxe.jpg',
+  './images/hotels/room_standard.jpg',
+  './images/hotels/room_studio.jpg'
 ];
 
 const EXTERNAL_PRECACHE = [
@@ -31,6 +37,12 @@ self.addEventListener('install', (event) => {
     })
   );
   self.skipWaiting();
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('activate', (event) => {

@@ -928,10 +928,10 @@ actor TravelGuideOrchestrator {
             }
 
             let systemPrompt = """
-            Sen otel değerlendirme uzmanısın. Verilen şehir ve tarihler için puanı ve misafir yorumları en yüksek 4 gerçek oteli ekonomik, orta ve üst segment çeşitliliğiyle Türkçe öner.
+            Sen otel ve konaklama değerlendirme uzmanısın. Verilen şehir ve tarihler için puanı ve misafir yorumları en yüksek 4 gerçek tesisi (otel, apart/Airbnb ve ekonomik seçenek karışık) detaylı oda bilgileriyle Türkçe öner.
             budgetTier: "Ekonomik (₺)" | "Orta (₺₺)" | "Üst Segment (₺₺₺)"
             JSON şeması:
-            {"hotels":[{"name":"","neighborhood":"","address":"","stars":4,"rating":9.1,"reviewCount":2400,"budgetTier":"Orta (₺₺)","nightlyPriceLocal":150,"currencyCode":"EUR","nightlyPriceTRY":5700,"reviewSummary":"","pros":["string"],"cons":["string"],"airportTransitNote":"","freeCancellation":true}]}
+            {"hotels":[{"name":"","propertyType":"Otel","neighborhood":"","address":"","stars":4,"rating":9.1,"reviewCount":2400,"budgetTier":"Orta (₺₺)","nightlyPriceLocal":150,"currencyCode":"EUR","nightlyPriceTRY":5700,"reviewSummary":"","pros":["string"],"cons":["string"],"airportTransitNote":"","freeCancellation":true,"checkInTime":"14:00","checkOutTime":"11:00","breakfastInfo":"","amenities":["string"],"rooms":[{"name":"Standart Oda","sizeSqm":22,"bedType":"1 Çift Kişilik Yatak","maxGuests":2,"nightlyPriceLocal":150,"nightlyPriceTRY":5700,"breakfastIncluded":true,"amenities":["Wi-Fi","Klima"]}]}]}
             """
             let userPrompt = """
             Şehir: \(city), Ülke: \(country)
@@ -974,6 +974,7 @@ actor TravelGuideOrchestrator {
         return [
             HotelRecommendationDTO(
                 name: displayCity.lowercased().contains("roma") ? "Hotel Artemide" : "\(displayCity) Grand Central Hotel",
+                propertyType: "Otel",
                 neighborhood: displayCity.lowercased().contains("roma") ? "Via Nazionale / Repubblica" : "\(displayCity) Merkez",
                 address: displayCity.lowercased().contains("roma") ? "Via Nazionale, 22, Roma" : "Merkez Caddesi, \(displayCity)",
                 stars: 4,
@@ -983,31 +984,49 @@ actor TravelGuideOrchestrator {
                 nightlyPriceLocal: 245,
                 currencyCode: "EUR",
                 nightlyPriceTRY: 9300,
-                reviewSummary: "Misafirler yüksek temizlik puanı, zengin kahvaltı ve havalimanı tren istasyonuna yürüme mesafesini övüyor.",
+                reviewSummary: "Misafirler yüksek temizlik puanı, ücretsiz minibar, zengin teras kahvaltısı ve havalimanı tren istasyonuna yürüme mesafesini övüyor.",
                 pros: ["9.6 temizlik ve konum puanı", "Havalimanı trenine 8 dk yürüyüş", "Ücretsiz iptal seçeneği"],
                 cons: ["Yüksek sezonda odalar hızlı tükenir"],
                 airportTransitNote: "Havalimanı ekspres treninden 8 dk yürüyüş.",
-                freeCancellation: true
+                freeCancellation: true,
+                checkInTime: "14:00",
+                checkOutTime: "12:00",
+                breakfastInfo: "Terasta zengin açık büfe kahvaltı dahil",
+                amenities: ["Ücretsiz Minibar", "Çatı Terası & Spa", "Fiber Wi-Fi", "7/24 Resepsiyon"],
+                rooms: [
+                    HotelRoomDTO(name: "Superior Çift Kişilik Oda", sizeSqm: 22, bedType: "1 Queen veya 2 Tek Yatak", maxGuests: 2, nightlyPriceLocal: 245, nightlyPriceTRY: 9300, breakfastIncluded: true, amenities: ["Ücretsiz Minibar", "Yağmur Duş", "Kahve Makinesi"]),
+                    HotelRoomDTO(name: "Deluxe Geniş Oda", sizeSqm: 28, bedType: "1 King Yatak + Oturma Köşesi", maxGuests: 3, nightlyPriceLocal: 305, nightlyPriceTRY: 11550, breakfastIncluded: true, amenities: ["Balkon", "Bornoz & Terlik", "Nespresso"])
+                ]
             ),
             HotelRecommendationDTO(
-                name: displayCity.lowercased().contains("roma") ? "The Hive Hotel" : "\(displayCity) Modern Suites",
-                neighborhood: displayCity.lowercased().contains("roma") ? "Termini Çevresi" : "\(displayCity) Eski Şehir",
-                address: displayCity.lowercased().contains("roma") ? "Via Torino, 6, Roma" : "İstasyon Bulvarı, \(displayCity)",
+                name: displayCity.lowercased().contains("roma") ? "Navona Terrace Loft (Airbnb / Apart)" : "\(displayCity) Central Loft (Apart)",
+                propertyType: "Apart / Ev",
+                neighborhood: displayCity.lowercased().contains("roma") ? "Piazza Navona / Tarihi Merkez" : "\(displayCity) Eski Şehir",
+                address: displayCity.lowercased().contains("roma") ? "Via del Governo Vecchio, 42, Roma" : "Merkez Meydanı, \(displayCity)",
                 stars: 4,
-                rating: 8.8,
-                reviewCount: 6340,
+                rating: 9.2,
+                reviewCount: 640,
                 budgetTier: .moderate,
-                nightlyPriceLocal: 155,
+                nightlyPriceLocal: 162,
                 currencyCode: "EUR",
-                nightlyPriceTRY: 5890,
-                reviewSummary: "Modern odaları, teras restoranı ve ulaşım merkezine 5 dakikalık konumuyla fiyat/performans lideri.",
-                pros: ["Havalimanı hattına 5 dk mesafe", "Sessiz ve ferah odalar", "Yüksek fiyat/performans"],
-                cons: ["Kahvaltı saatleri yoğun olabiliyor"],
-                airportTransitNote: "Merkez istasyondan düz yolda 5 dk yürüyüş.",
-                freeCancellation: true
+                nightlyPriceTRY: 6150,
+                reviewSummary: "Süper Ev Sahibi onaylı, tam donanımlı mutfaklı, çamaşır makineli ve tarihi merkeze yürüme mesafesinde daire.",
+                pros: ["Tam mutfak & çamaşır makinesi", "Temassız şifreli giriş", "Yürüyerek her yere 5-15 dk"],
+                cons: ["Tarihi binada asansör 1. kattan başlıyor"],
+                airportTransitNote: "Merkez istasyondan 40/64 nolu otobüs veya direkt taksi.",
+                freeCancellation: true,
+                checkInTime: "15:00",
+                checkOutTime: "10:30",
+                breakfastInfo: "Tam donanımlı mutfak ve espresso makinesi",
+                amenities: ["Tam Mutfak", "Süper Ev Sahibi", "Çamaşır Makinesi", "Klima"],
+                rooms: [
+                    HotelRoomDTO(name: "Stüdyo Tarihi Daire (1+0)", sizeSqm: 34, bedType: "1 Queen Yatak + Mutfak", maxGuests: 2, nightlyPriceLocal: 162, nightlyPriceTRY: 6150, breakfastIncluded: false, amenities: ["Tam Mutfak", "Espresso Makinesi", "Fiber Wi-Fi"]),
+                    HotelRoomDTO(name: "Teraslı 1+1 Aile Dairesi", sizeSqm: 52, bedType: "1 King Yatak + Çift Kişilik Kanepe", maxGuests: 4, nightlyPriceLocal: 215, nightlyPriceTRY: 8150, breakfastIncluded: false, amenities: ["Özel Balkon", "Bulaşık Makinesi", "Aileye Uygun"])
+                ]
             ),
             HotelRecommendationDTO(
                 name: displayCity.lowercased().contains("roma") ? "The RomeHello Private Rooms" : "\(displayCity) Smart Budget Inn",
+                propertyType: "Hostel / Ekonomik",
                 neighborhood: "\(displayCity) Merkez",
                 address: displayCity.lowercased().contains("roma") ? "Via Torino, 45, Roma" : "Metro Meydanı, \(displayCity)",
                 stars: 3,
@@ -1021,7 +1040,14 @@ actor TravelGuideOrchestrator {
                 pros: ["Uygun gecelik fiyat", "Metroya 3 dk mesafe", "9.3 temizlik puanı"],
                 cons: ["Hafta sonları erken dolabiliyor"],
                 airportTransitNote: "Merkez istasyondan 7 dk yürüyüş.",
-                freeCancellation: true
+                freeCancellation: true,
+                checkInTime: "14:00",
+                checkOutTime: "10:00",
+                breakfastInfo: "Uygun fiyatlı kafe kahvaltısı ve ücretsiz ortak mutfak",
+                amenities: ["Özel Banyolu Odalar", "7/24 Güvenlik", "Ortak Mutfak", "Bagaj Kilidi"],
+                rooms: [
+                    HotelRoomDTO(name: "Özel Banyolu Çift Kişilik Oda", sizeSqm: 16, bedType: "1 Çift Kişilik veya 2 Tek Yatak", maxGuests: 2, nightlyPriceLocal: 92, nightlyPriceTRY: 3495, breakfastIncluded: false, amenities: ["Özel Banyo", "Klima", "Hızlı Wi-Fi"])
+                ]
             )
         ]
     }
