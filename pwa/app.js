@@ -5,7 +5,7 @@
   const CONFIG_KEY = 'seyahat_rehberi_api_cfg_v1';
 
   const state = {
-    activeTab: 'arrival',
+    activeTab: 'flight',
     arrivalSort: 'recommended',
     arrivalModeFilter: 'all',
     currentArrival: null,
@@ -21,7 +21,10 @@
     isListening: false,
     audioEntries: [],
     map: null,
-    mapLayers: []
+    mapLayers: [],
+    stayMap: null,
+    stayMarker: null,
+    stayNav: { lat: 41.8992, lng: 12.4731, navLink: '', note: '' }
   };
 
   // --- Yerel Depo (Çevrimdışı Kasa) ---
@@ -34,10 +37,11 @@
         tickets: parsed.tickets || [],
         routes: parsed.routes || [],
         translations: parsed.translations || [],
-        messages: parsed.messages || []
+        messages: parsed.messages || [],
+        stayNav: parsed.stayNav || null
       };
     } catch {
-      return { arrivals: [], hotels: [], tickets: [], routes: [], translations: [], messages: [] };
+      return { arrivals: [], hotels: [], tickets: [], routes: [], translations: [], messages: [], stayNav: null };
     }
   }
 
@@ -151,34 +155,46 @@
     return dict[clean.toLowerCase()] || `[Çevrimdışı] ${clean}`;
   }
 
-  // --- Sekme Gezinmesi ---
+  // --- Sekme Gezinmesi (7 Ayrı Sayfa) ---
   const TAB_TITLES = {
-    arrival: 'Varış ve Ulaşım',
-    translation: 'Türkçeye Çeviri',
+    flight: 'Uçuş Bilgileri',
+    stay: 'Konaklama & Navigasyon',
+    transport: 'Havalimanı & Şehir Ulaşımı',
     routes: 'Rota ve Keşfet',
+    translation: 'Türkçeye Çeviri',
     assistant: 'Ülke Asistanı',
     saved: 'Kaydedilenler'
   };
 
   function switchTab(tabName) {
-    state.activeTab = tabName;
-    document.getElementById('page-title').textContent = TAB_TITLES[tabName] || 'Seyahat Rehberi';
+    const resolvedTab = tabName === 'arrival' ? 'transport' : tabName;
+    state.activeTab = resolvedTab;
+    document.getElementById('page-title').textContent = TAB_TITLES[resolvedTab] || 'Seyahat Rehberi';
 
     document.querySelectorAll('.tab-content').forEach((el) => {
-      el.classList.toggle('active', el.id === `tab-${tabName}`);
+      el.classList.toggle('active', el.id === `tab-${resolvedTab}`);
     });
     document.querySelectorAll('.tab-btn').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.tab === tabName);
+      btn.classList.toggle('active', btn.dataset.tab === resolvedTab);
     });
 
-    if (tabName !== 'translation') {
+    if (resolvedTab !== 'translation') {
       stopSpeechListening();
       stopCamera();
     }
-    if (tabName === 'routes' && state.map) {
+    if (resolvedTab === 'stay') {
+      if (typeof updateTripSummaryStrips === 'function') updateTripSummaryStrips();
+      if (typeof ensureStayNavMap === 'function') {
+        setTimeout(() => ensureStayNavMap(), 90);
+      }
+    }
+    if (resolvedTab === 'transport') {
+      if (typeof updateTripSummaryStrips === 'function') updateTripSummaryStrips();
+    }
+    if (resolvedTab === 'routes' && state.map) {
       setTimeout(() => state.map.invalidateSize(), 120);
     }
-    if (tabName === 'saved') {
+    if (resolvedTab === 'saved') {
       renderSavedItems();
     }
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -186,6 +202,10 @@
 
   document.querySelectorAll('.tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  });
+
+  document.querySelectorAll('[data-jump-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => switchTab(btn.dataset.jumpTab));
   });
 
   // --- Çevrimiçi / Çevrimdışı Durum ---
@@ -555,18 +575,19 @@
       plan.steps = mergedSteps;
     }
 
+    plan.stayNav = { ...(state.stayNav || {}) };
     state.currentArrival = plan;
     store.arrivals.unshift(plan);
     store.arrivals = store.arrivals.slice(0, 12);
     saveStore(store);
 
     renderArrivalPlan(plan);
-    document.getElementById('arrival-form-body').style.display = 'none';
-    document.getElementById('toggle-arrival-form-btn').textContent = 'Düzenle';
-    showToast('Uçuş, aktarma ve varış rehberi çevrimdışı kaydedildi!');
+    if (typeof updateTripSummaryStrips === 'function') updateTripSummaryStrips();
+    if (state.activeTab !== 'transport') switchTab('transport');
+    showToast('Uçuş, konaklama navigasyonu ve ulaşım rehberi çevrimdışı kaydedildi!');
 
     btn.disabled = false;
-    btn.textContent = 'Adım Adım Varış Rehberi Oluştur';
+    btn.textContent = 'Adım Adım Ulaşım Rehberi Oluştur';
   }
 
   function renderArrivalPlan(plan) {
@@ -603,6 +624,18 @@
       </div>
     ` : '';
 
+    const nav = plan.stayNav || state.stayNav || {};
+    const hasCoords = Number.isFinite(Number(nav.lat)) && Number.isFinite(Number(nav.lng)) && (Number(nav.lat) !== 0 || Number(nav.lng) !== 0);
+    const navDestParam = hasCoords ? `${Number(nav.lat).toFixed(6)},${Number(nav.lng).toFixed(6)}` : encodeURIComponent(plan.destinationAddress || plan.city || '');
+    const navLabelEnc = encodeURIComponent(plan.destinationAddress || plan.city || 'Konaklama');
+    const appleTransitHref = hasCoords
+      ? `https://maps.apple.com/?daddr=${Number(nav.lat).toFixed(6)},${Number(nav.lng).toFixed(6)}&q=${navLabelEnc}&dirflg=r`
+      : `https://maps.apple.com/?daddr=${navLabelEnc}&dirflg=r`;
+    const googleDirHref = `https://www.google.com/maps/dir/?api=1&destination=${navDestParam}&travelmode=transit`;
+    const wazeHref = hasCoords
+      ? `https://waze.com/ul?ll=${Number(nav.lat).toFixed(6)},${Number(nav.lng).toFixed(6)}&navigate=yes`
+      : `https://waze.com/ul?q=${navLabelEnc}&navigate=yes`;
+
     container.innerHTML = `
       <section class="card">
         <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
@@ -613,6 +646,17 @@
         <h2 class="card-title">${escHtml(plan.airportName)} → ${escHtml(plan.destinationAddress)}</h2>
         ${flightChainHtml}
         <p class="muted" style="margin:6px 0 0;">${escHtml(plan.summary)}</p>
+        <div style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border-subtle);">
+          <div class="small-muted" style="font-weight:700; color:var(--text-primary); margin-bottom:6px;">
+            Konaklama Kapısına Canlı Navigasyon ${hasCoords ? `(${Number(nav.lat).toFixed(4)}, ${Number(nav.lng).toFixed(4)})` : ''}
+          </div>
+          ${nav.note ? `<div class="small-muted" style="color:var(--accent); font-weight:600; margin-bottom:6px;">Giriş / Durak Notu: ${escHtml(nav.note)}</div>` : ''}
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <a href="${appleTransitHref}" target="_blank" rel="noopener" class="btn-secondary" style="font-size:12px;">Apple Harita ↗</a>
+            <a href="${googleDirHref}" target="_blank" rel="noopener" class="btn-secondary" style="font-size:12px;">Google Maps ↗</a>
+            <a href="${wazeHref}" target="_blank" rel="noopener" class="btn-secondary" style="font-size:12px;">Waze ↗</a>
+          </div>
+        </div>
       </section>
 
       ${cheapest && fastest ? `
@@ -1109,7 +1153,10 @@
       }
     }
 
-    // 3. Otel & Konaklama önerileri + 8 güvenilir platform bağlantılarını anında güncelle
+    // 3. Otel & Konaklama önerileri + 8 güvenilir platform + Navigasyon koordinatlarını anında güncelle
+    if (cityChanged && meta.coords && typeof setStayCoords === 'function') {
+      setStayCoords(meta.coords[0], meta.coords[1], false);
+    }
     if (typeof renderTrustedPlatformsGuide === 'function') {
       renderTrustedPlatformsGuide();
     }
@@ -1126,12 +1173,16 @@
       updatedPlan.departureAirport = state.currentArrival.departureAirport || null;
       updatedPlan.departureCode = state.currentArrival.departureCode || '';
       updatedPlan.layovers = state.currentArrival.layovers || [];
+      updatedPlan.stayNav = { ...(state.stayNav || {}) };
       updatedPlan.id = 'arr_' + Date.now();
       updatedPlan.createdAt = new Date().toLocaleDateString('tr-TR');
       state.currentArrival = updatedPlan;
       renderArrivalPlan(updatedPlan);
     }
 
+    if (typeof updateTripSummaryStrips === 'function') {
+      updateTripSummaryStrips();
+    }
     updateFlightRoutePreview();
   }
 
@@ -1478,6 +1529,10 @@
             const chosen = rows[Number(btn.dataset.hotelIdx)];
             if (chosen) {
               hotelInputEl.value = chosen.display_name.split(',').slice(0, 3).join(', ');
+              if (chosen.lat && chosen.lon) {
+                setStayCoords(Number(chosen.lat), Number(chosen.lon), true);
+              }
+              updateTripSummaryStrips();
             }
             hotelListEl.classList.remove('open');
           });
@@ -1508,17 +1563,274 @@
     hotelInputEl.value = btn.dataset.dest;
     airportListEl.classList.remove('open');
     countryListEl.classList.remove('open');
+    updateTripSummaryStrips();
     showToast(`${match ? match.city + ', ' + match.country : btn.dataset.airport} için tüm bilgiler güncellendi!`);
   });
 
-  document.getElementById('toggle-arrival-form-btn').addEventListener('click', () => {
-    const body = document.getElementById('arrival-form-body');
-    const isHidden = body.style.display === 'none';
-    body.style.display = isHidden ? 'block' : 'none';
-    document.getElementById('toggle-arrival-form-btn').textContent = isHidden ? 'Gizle' : 'Düzenle';
+  // =========================================================================
+  // KONAKLAMA NAVİGASYON MODÜLÜ (GPS KOORDİNAT, HARİTA LİNKİ & YOL TARİFİ)
+  // =========================================================================
+  const hotelNavLinkEl = document.getElementById('hotel-nav-link');
+  const hotelLatEl = document.getElementById('hotel-lat');
+  const hotelLngEl = document.getElementById('hotel-lng');
+  const hotelNavNoteEl = document.getElementById('hotel-nav-note');
+
+  function updateTripSummaryStrips() {
+    const apText = airportInputEl.value.trim() || (state.detectedAirport ? `${state.detectedAirport.name} (${state.detectedAirport.code})` : 'Havalimanı seçin');
+    const cText = (state.selectedCountry || countryInputEl.value || state.detectedAirport?.country || '').trim();
+    const hText = hotelInputEl.value.trim() || `${getActiveHotelSearchCity()} Merkez`;
+
+    const stayStripEl = document.getElementById('stay-flight-summary-text');
+    if (stayStripEl) stayStripEl.textContent = cText ? `${apText} • ${cText}` : apText;
+
+    const trApEl = document.getElementById('tr-sum-airport');
+    if (trApEl) trApEl.textContent = cText ? `${apText} (${cText})` : apText;
+
+    const trHotelEl = document.getElementById('tr-sum-hotel');
+    if (trHotelEl) trHotelEl.textContent = hText;
+
+    const trNavRow = document.getElementById('tr-sum-nav-row');
+    if (trNavRow) {
+      const lat = Number(state.stayNav?.lat);
+      const lng = Number(state.stayNav?.lng);
+      const hasCoords = Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0);
+      if (hasCoords || state.stayNav?.note) {
+        trNavRow.style.display = 'block';
+        trNavRow.textContent = `Navigasyon Hazır${hasCoords ? `: ${lat.toFixed(4)}, ${lng.toFixed(4)}` : ''}${state.stayNav?.note ? ' • ' + state.stayNav.note : ''}`;
+      } else {
+        trNavRow.style.display = 'none';
+      }
+    }
+  }
+
+  function updateStayNavLinks() {
+    const lat = Number(state.stayNav?.lat);
+    const lng = Number(state.stayNav?.lng);
+    const hasCoords = Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0);
+    const addr = hotelInputEl.value.trim() || getActiveHotelSearchCity();
+    const qEnc = encodeURIComponent(addr);
+    const destCoord = hasCoords ? `${lat.toFixed(6)},${lng.toFixed(6)}` : qEnc;
+
+    const appleTransit = document.getElementById('nav-apple-transit');
+    const appleWalk = document.getElementById('nav-apple-walk');
+    const googleDir = document.getElementById('nav-google-dir');
+    const wazeDir = document.getElementById('nav-waze-dir');
+
+    if (appleTransit) {
+      appleTransit.href = hasCoords
+        ? `https://maps.apple.com/?daddr=${lat.toFixed(6)},${lng.toFixed(6)}&q=${qEnc}&dirflg=r`
+        : `https://maps.apple.com/?daddr=${qEnc}&dirflg=r`;
+    }
+    if (appleWalk) {
+      appleWalk.href = hasCoords
+        ? `https://maps.apple.com/?daddr=${lat.toFixed(6)},${lng.toFixed(6)}&q=${qEnc}&dirflg=w`
+        : `https://maps.apple.com/?daddr=${qEnc}&dirflg=w`;
+    }
+    if (googleDir) {
+      googleDir.href = `https://www.google.com/maps/dir/?api=1&destination=${destCoord}&travelmode=transit`;
+    }
+    if (wazeDir) {
+      wazeDir.href = hasCoords
+        ? `https://waze.com/ul?ll=${lat.toFixed(6)},${lng.toFixed(6)}&navigate=yes`
+        : `https://waze.com/ul?q=${qEnc}&navigate=yes`;
+    }
+  }
+
+  function ensureStayNavMap() {
+    const mapEl = document.getElementById('stay-nav-map');
+    if (!mapEl || typeof L === 'undefined') return;
+    const lat = Number(state.stayNav?.lat);
+    const lng = Number(state.stayNav?.lng);
+    const hasCoords = Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0);
+    const fallback = getCountryMeta(state.selectedCountry, getActiveHotelSearchCity()).coords || [41.8992, 12.4731];
+    const center = hasCoords ? [lat, lng] : fallback;
+
+    if (!state.stayMap) {
+      state.stayMap = L.map('stay-nav-map', { zoomControl: true }).setView(center, 14);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap'
+      }).addTo(state.stayMap);
+
+      state.stayMarker = L.marker(center).addTo(state.stayMap);
+      state.stayMap.on('click', (ev) => {
+        setStayCoords(ev.latlng.lat, ev.latlng.lng, false);
+        showToast('Konaklama harita pini güncellendi!');
+      });
+    } else {
+      state.stayMap.setView(center, 14);
+      if (state.stayMarker) state.stayMarker.setLatLng(center);
+      setTimeout(() => state.stayMap.invalidateSize(), 80);
+    }
+  }
+
+  function setStayCoords(lat, lng, centerMap = true) {
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+    state.stayNav.lat = Number(lat.toFixed(6));
+    state.stayNav.lng = Number(lng.toFixed(6));
+    if (hotelLatEl) hotelLatEl.value = state.stayNav.lat;
+    if (hotelLngEl) hotelLngEl.value = state.stayNav.lng;
+    updateStayNavLinks();
+    updateTripSummaryStrips();
+    if (state.stayMap && state.stayMarker) {
+      state.stayMarker.setLatLng([state.stayNav.lat, state.stayNav.lng]);
+      if (centerMap) state.stayMap.setView([state.stayNav.lat, state.stayNav.lng], 15);
+    }
+  }
+
+  function parseNavigationInput(rawText) {
+    const txt = (rawText || '').trim();
+    if (!txt) return null;
+    // Desteklenen biçimler: Google Maps (@lat,lng / !3dlat!4dlng / q=lat,lng), Apple Maps (ll=lat,lng / daddr=lat,lng), düz "lat, lng"
+    const patterns = [
+      /@(-?\d+\.\d+),(-?\d+\.\d+)/,
+      /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/,
+      /[?&](?:ll|q|query|daddr|destination|sll)=(-?\d+\.\d+)[,%2C]+(-?\d+\.\d+)/i,
+      /(-?\d{1,2}\.\d{3,})\s*[,;\s]\s*(-?\d{1,3}\.\d{3,})/
+    ];
+    for (const re of patterns) {
+      const m = txt.match(re);
+      if (m) {
+        const lat = parseFloat(m[1]);
+        const lng = parseFloat(m[2]);
+        if (lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+          return { lat, lng };
+        }
+      }
+    }
+    return null;
+  }
+
+  async function geocodeStayAddress(silent = false) {
+    const addr = hotelInputEl.value.trim();
+    const city = getActiveHotelSearchCity();
+    const country = (state.selectedCountry || countryInputEl.value || '').trim();
+    const query = [addr, city, country].filter(Boolean).join(', ');
+    if (!query) return;
+
+    if (!navigator.onLine) {
+      const meta = getCountryMeta(country, city);
+      if (meta.coords) setStayCoords(meta.coords[0], meta.coords[1], true);
+      if (!silent) showToast('Çevrimdışı mod — şehir merkez koordinatı ayarlandı, haritaya dokunup ince ayar yapabilirsiniz.');
+      return;
+    }
+
+    const btn = document.getElementById('geocode-hotel-btn');
+    if (btn && !silent) { btn.disabled = true; btn.textContent = 'Konum Aranıyor...'; }
+    try {
+      const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`;
+      const res = await fetch(url);
+      if (res.ok) {
+        const rows = await res.json();
+        if (rows && rows[0] && rows[0].lat && rows[0].lon) {
+          setStayCoords(Number(rows[0].lat), Number(rows[0].lon), true);
+          if (!silent) showToast('Konaklama GPS koordinatı bulundu ve haritada işaretlendi!');
+        } else if (!silent) {
+          showToast('Adres koordinatı bulunamadı; Google/Apple Maps linki yapıştırabilir veya haritadan dokunabilirsiniz.');
+        }
+      }
+    } catch {
+      if (!silent) showToast('Konum araması yapılamadı; haritaya dokunarak pini işaretleyebilirsiniz.');
+    } finally {
+      if (btn && !silent) { btn.disabled = false; btn.textContent = 'Adresten Konum Bul (GPS)'; }
+    }
+  }
+
+  function saveStayNavOffline() {
+    state.stayNav.navLink = hotelNavLinkEl?.value?.trim() || '';
+    state.stayNav.note = hotelNavNoteEl?.value?.trim() || '';
+    const lat = parseFloat(hotelLatEl?.value);
+    const lng = parseFloat(hotelLngEl?.value);
+    if (Number.isFinite(lat) && Number.isFinite(lng)) {
+      state.stayNav.lat = Number(lat.toFixed(6));
+      state.stayNav.lng = Number(lng.toFixed(6));
+    }
+    store.stayNav = {
+      ...state.stayNav,
+      address: hotelInputEl.value.trim(),
+      city: getActiveHotelSearchCity(),
+      country: state.selectedCountry || countryInputEl.value.trim()
+    };
+    saveStore(store);
+    updateStayNavLinks();
+    updateTripSummaryStrips();
+    showToast('Konaklama adresi ve navigasyon bilgileri çevrimdışı kaydedildi!');
+  }
+
+  // Kayıtlı navigasyon verisini yükle
+  if (store.stayNav) {
+    state.stayNav = {
+      lat: store.stayNav.lat ?? 41.8992,
+      lng: store.stayNav.lng ?? 12.4731,
+      navLink: store.stayNav.navLink || '',
+      note: store.stayNav.note || ''
+    };
+    if (hotelNavLinkEl) hotelNavLinkEl.value = state.stayNav.navLink;
+    if (hotelNavNoteEl) hotelNavNoteEl.value = state.stayNav.note;
+  }
+  if (hotelLatEl) hotelLatEl.value = state.stayNav.lat;
+  if (hotelLngEl) hotelLngEl.value = state.stayNav.lng;
+  updateStayNavLinks();
+  updateTripSummaryStrips();
+
+  document.getElementById('parse-nav-link-btn')?.addEventListener('click', () => {
+    const parsed = parseNavigationInput(hotelNavLinkEl.value);
+    state.stayNav.navLink = hotelNavLinkEl.value.trim();
+    if (parsed) {
+      setStayCoords(parsed.lat, parsed.lng, true);
+      showToast(`Koordinat ayrıştırıldı: ${parsed.lat.toFixed(5)}, ${parsed.lng.toFixed(5)}`);
+    } else {
+      showToast('Linkte koordinat bulunamadı. Örn: 52.5200, 13.4050 veya Google Maps tam linki yapıştırın.');
+    }
   });
 
-  document.getElementById('generate-arrival-btn').addEventListener('click', generateArrivalPlan);
+  hotelNavLinkEl?.addEventListener('change', () => {
+    const parsed = parseNavigationInput(hotelNavLinkEl.value);
+    state.stayNav.navLink = hotelNavLinkEl.value.trim();
+    if (parsed) setStayCoords(parsed.lat, parsed.lng, true);
+  });
+
+  [hotelLatEl, hotelLngEl].forEach((el) => {
+    el?.addEventListener('change', () => {
+      const lat = parseFloat(hotelLatEl.value);
+      const lng = parseFloat(hotelLngEl.value);
+      if (Number.isFinite(lat) && Number.isFinite(lng)) {
+        setStayCoords(lat, lng, true);
+      }
+    });
+  });
+
+  hotelNavNoteEl?.addEventListener('input', () => {
+    state.stayNav.note = hotelNavNoteEl.value.trim();
+    updateTripSummaryStrips();
+  });
+
+  hotelInputEl?.addEventListener('change', () => {
+    updateStayNavLinks();
+    updateTripSummaryStrips();
+  });
+
+  document.getElementById('geocode-hotel-btn')?.addEventListener('click', () => geocodeStayAddress(false));
+  document.getElementById('save-stay-nav-btn')?.addEventListener('click', saveStayNavOffline);
+  document.getElementById('copy-nav-coords-btn')?.addEventListener('click', () => {
+    const text = `${state.stayNav.lat}, ${state.stayNav.lng}`;
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(text);
+      showToast(`Koordinat kopyalandı: ${text}`);
+    }
+  });
+
+  // Sekmeler arası akış butonları (Uçuş → Konaklama → Ulaşım)
+  document.getElementById('go-to-stay-btn')?.addEventListener('click', () => switchTab('stay'));
+  document.getElementById('go-to-transport-btn')?.addEventListener('click', () => {
+    switchTab('transport');
+    generateArrivalPlan();
+  });
+  document.getElementById('stay-go-transport-btn')?.addEventListener('click', () => {
+    saveStayNavOffline();
+    switchTab('transport');
+    generateArrivalPlan();
+  });
+  document.getElementById('generate-arrival-btn')?.addEventListener('click', generateArrivalPlan);
 
   // =========================================================================
   // MODÜL 1B: OTEL & KONAKLAMA ÖNERİSİ, ODA FOTOĞRAFLARI VE 8 GÜVENİLİR PLATFORM
@@ -2122,11 +2434,12 @@
     });
     document.getElementById('modal-select-hotel-btn').addEventListener('click', () => {
       hotelInputEl.value = `${hotel.name}, ${hotel.address}`;
-      document.getElementById('arrival-form-body').style.display = 'block';
-      document.getElementById('toggle-arrival-form-btn').textContent = 'Gizle';
       modal.classList.remove('open');
-      showToast(`${hotel.name} konaklama adresi olarak seçildi!`);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      updateStayNavLinks();
+      updateTripSummaryStrips();
+      geocodeStayAddress(true);
+      showToast(`${hotel.name} konaklama adresi olarak seçildi! Navigasyon bilgisi güncellendi.`);
+      document.getElementById('stay-address-nav-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
   }
 
@@ -2382,10 +2695,11 @@
         const picked = list[Number(btn.dataset.pickHotel)];
         if (!picked) return;
         hotelInputEl.value = `${picked.name}, ${picked.address}`;
-        document.getElementById('arrival-form-body').style.display = 'block';
-        document.getElementById('toggle-arrival-form-btn').textContent = 'Gizle';
-        showToast(`${picked.name} konaklama adresi olarak seçildi! Varış rehberi oluşturabilirsiniz.`);
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        updateStayNavLinks();
+        updateTripSummaryStrips();
+        geocodeStayAddress(true);
+        showToast(`${picked.name} konaklama adresi olarak seçildi! Navigasyon bilgisi güncellendi.`);
+        document.getElementById('stay-address-nav-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
     });
   }
@@ -3503,7 +3817,7 @@
         b.addEventListener('click', () => {
           state.currentArrival = store.arrivals[Number(b.dataset.openArrival)];
           renderArrivalPlan(state.currentArrival);
-          switchTab('arrival');
+          switchTab('transport');
         });
       });
     } else if (cat === 'hotels') {

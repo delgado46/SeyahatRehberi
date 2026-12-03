@@ -40,6 +40,12 @@ final class ArrivalViewModel: NSObject {
     var airportSuggestions: [AirportSuggestion] = []
 
     var destinationAddress: String = "Piazza Navona, Roma"
+    var destinationNavLink: String = ""
+    var destinationLatitude: String = ""
+    var destinationLongitude: String = ""
+    var destinationNavNote: String = ""
+    var isGeocodingAddress: Bool = false
+    var navStatusMessage: String?
     var arrivalTime: Date = .now
     var passengerCount: Int = 2
 
@@ -114,6 +120,7 @@ final class ArrivalViewModel: NSObject {
         super.init()
         searchCompleter.delegate = self
         searchCompleter.resultTypes = [.address, .pointOfInterest]
+        loadSavedStayNavigation()
     }
 
     func updateCountryQuery(_ query: String) {
@@ -453,6 +460,149 @@ final class ArrivalViewModel: NSObject {
     func selectHotelAsDestination(_ hotel: HotelRecommendationDTO) {
         destinationAddress = "\(hotel.name), \(hotel.address)"
         addressSuggestions = []
+        Task {
+            await geocodeDestinationAddress(silent: true)
+            saveStayNavigationOffline(silent: true)
+        }
+    }
+
+    // MARK: - Konaklama Navigasyon Bilgileri
+
+    var parsedCoordinate: (lat: Double, lng: Double)? {
+        let latText = destinationLatitude.replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespacesAndNewlines)
+        let lngText = destinationLongitude.replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let lat = Double(latText), let lng = Double(lngText),
+              abs(lat) <= 90, abs(lng) <= 180 else {
+            return nil
+        }
+        return (lat, lng)
+    }
+
+    var formattedCoordinateText: String? {
+        guard let coord = parsedCoordinate else { return nil }
+        return String(format: "%.5f, %.5f", coord.lat, coord.lng)
+    }
+
+    func parseNavigationInput(_ rawInput: String? = nil) {
+        let input = (rawInput ?? destinationNavLink).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !input.isEmpty else {
+            navStatusMessage = "Önce bir harita linki veya koordinat (enlem, boylam) yapıştırın."
+            return
+        }
+
+        let patterns = [
+            #"@(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)"#,
+            #"[?&](?:q|ll|query|destination)=(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)"#,
+            #"!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)"#,
+            #"(-?\d{1,2}\.\d+)\s*[,;\s]\s*(-?\d{1,3}\.\d+)"#
+        ]
+
+        for pattern in patterns {
+            if let regex = try? NSRegularExpression(pattern: pattern),
+               let match = regex.firstMatch(in: input, range: NSRange(input.startIndex..., in: input)),
+               match.numberOfRanges >= 3,
+               let r1 = Range(match.range(at: 1), in: input),
+               let r2 = Range(match.range(at: 2), in: input),
+               let lat = Double(input[r1]),
+               let lng = Double(input[r2]),
+               abs(lat) <= 90, abs(lng) <= 180 {
+                destinationLatitude = String(format: "%.6f", lat)
+                destinationLongitude = String(format: "%.6f", lng)
+                saveStayNavigationOffline(silent: true)
+                navStatusMessage = "GPS koordinatları linkten okundu: \(String(format: "%.5f, %.5f", lat, lng))"
+                return
+            }
+        }
+
+        navStatusMessage = "Linkte doğrudan koordinat bulunamadı. 'Adresten Konum Bul (GPS)' butonunu deneyin."
+    }
+
+    func geocodeDestinationAddress(silent: Bool = false) async {
+        let query = destinationAddress.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else {
+            if !silent { navStatusMessage = "Konum bulmak için önce otel veya konaklama adresini yazın." }
+            return
+        }
+
+        isGeocodingAddress = true
+        defer { isGeocodingAddress = false }
+
+        let request = MKLocalSearch.Request()
+        let citySuffix = detectedAirport?.city ?? ""
+        request.naturalLanguageQuery = citySuffix.isEmpty || query.localizedCaseInsensitiveContains(citySuffix)
+            ? query
+            : "\(query), \(citySuffix)"
+
+        do {
+            let response = try await MKLocalSearch(request: request).start()
+            if let item = response.mapItems.first {
+                let coord = item.placemark.coordinate
+                destinationLatitude = String(format: "%.6f", coord.latitude)
+                destinationLongitude = String(format: "%.6f", coord.longitude)
+                saveStayNavigationOffline(silent: true)
+                if !silent {
+                    navStatusMessage = "GPS konumu bulundu: \(String(format: "%.5f, %.5f", coord.latitude, coord.longitude))"
+                }
+                return
+            }
+        } catch {
+            // Çevrimdışıysa sessizce kullanıcıyı bilgilendir
+        }
+
+        if !silent {
+            navStatusMessage = "Adres haritada bulunamadı; dilerseniz harita linki veya koordinatı manuel yapıştırın."
+        }
+    }
+
+    func saveStayNavigationOffline(silent: Bool = false) {
+        let defaults = UserDefaults.standard
+        defaults.set(destinationAddress, forKey: "sr_stay_address")
+        defaults.set(destinationNavLink, forKey: "sr_stay_nav_link")
+        defaults.set(destinationLatitude, forKey: "sr_stay_lat")
+        defaults.set(destinationLongitude, forKey: "sr_stay_lng")
+        defaults.set(destinationNavNote, forKey: "sr_stay_nav_note")
+        if !silent {
+            navStatusMessage = "Konaklama adresi ve navigasyon bilgileri çevrimdışı olarak cihaza kaydedildi."
+        }
+    }
+
+    func loadSavedStayNavigation() {
+        let defaults = UserDefaults.standard
+        if let savedAddress = defaults.string(forKey: "sr_stay_address"), !savedAddress.isEmpty {
+            destinationAddress = savedAddress
+        }
+        destinationNavLink = defaults.string(forKey: "sr_stay_nav_link") ?? ""
+        destinationLatitude = defaults.string(forKey: "sr_stay_lat") ?? ""
+        destinationLongitude = defaults.string(forKey: "sr_stay_lng") ?? ""
+        destinationNavNote = defaults.string(forKey: "sr_stay_nav_note") ?? ""
+    }
+
+    func appleMapsDirectionsURL(transit: Bool) -> URL? {
+        let mode = transit ? "r" : "w"
+        if let coord = parsedCoordinate {
+            return URL(string: "https://maps.apple.com/?daddr=\(coord.lat),\(coord.lng)&dirflg=\(mode)")
+        }
+        let encoded = destinationAddress.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+        guard !encoded.isEmpty else { return nil }
+        return URL(string: "https://maps.apple.com/?daddr=\(encoded)&dirflg=\(mode)")
+    }
+
+    func googleMapsDirectionsURL() -> URL? {
+        if let coord = parsedCoordinate {
+            return URL(string: "https://www.google.com/maps/dir/?api=1&destination=\(coord.lat),\(coord.lng)&travelmode=transit")
+        }
+        let encoded = destinationAddress.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+        guard !encoded.isEmpty else { return nil }
+        return URL(string: "https://www.google.com/maps/dir/?api=1&destination=\(encoded)&travelmode=transit")
+    }
+
+    func wazeDirectionsURL() -> URL? {
+        if let coord = parsedCoordinate {
+            return URL(string: "https://waze.com/ul?ll=\(coord.lat),\(coord.lng)&navigate=yes")
+        }
+        let encoded = destinationAddress.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+        guard !encoded.isEmpty else { return nil }
+        return URL(string: "https://waze.com/ul?q=\(encoded)&navigate=yes")
     }
 
     func bookingLiveURL(for hotel: HotelRecommendationDTO) -> URL? {

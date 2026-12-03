@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// Uygulamanın 5 sekmeli ana iskeleti ve çevrimdışı durum şeridi.
+/// Uygulamanın ayrı Uçuş, Konaklama, Ulaşım, Rota, Çeviri, Asistan ve Kasa sekmeli ana iskeleti.
 struct MainTabView: View {
     @Environment(AppState.self) private var appState
     @Environment(NetworkMonitor.self) private var networkMonitor
+    @State private var arrivalViewModel = ArrivalViewModel()
 
     var body: some View {
         @Bindable var bindableState = appState
@@ -14,23 +15,35 @@ struct MainTabView: View {
             }
 
             TabView(selection: $bindableState.selectedTab) {
-                ArrivalGuideView()
+                FlightInfoView(viewModel: arrivalViewModel)
                     .tabItem {
-                        Label(MainTab.arrival.title, systemImage: MainTab.arrival.systemImage)
+                        Label(MainTab.flight.title, systemImage: MainTab.flight.systemImage)
                     }
-                    .tag(MainTab.arrival)
+                    .tag(MainTab.flight)
 
-                TranslationHubView()
+                StayAndNavigationView(viewModel: arrivalViewModel)
                     .tabItem {
-                        Label(MainTab.translation.title, systemImage: MainTab.translation.systemImage)
+                        Label(MainTab.stay.title, systemImage: MainTab.stay.systemImage)
                     }
-                    .tag(MainTab.translation)
+                    .tag(MainTab.stay)
+
+                TransportGuideView(viewModel: arrivalViewModel)
+                    .tabItem {
+                        Label(MainTab.transport.title, systemImage: MainTab.transport.systemImage)
+                    }
+                    .tag(MainTab.transport)
 
                 RoutePlannerView()
                     .tabItem {
                         Label(MainTab.routes.title, systemImage: MainTab.routes.systemImage)
                     }
                     .tag(MainTab.routes)
+
+                TranslationHubView()
+                    .tabItem {
+                        Label(MainTab.translation.title, systemImage: MainTab.translation.systemImage)
+                    }
+                    .tag(MainTab.translation)
 
                 CountryAssistantView()
                     .tabItem {

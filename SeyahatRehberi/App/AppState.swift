@@ -3,29 +3,35 @@ import Observation
 import UIKit
 
 enum MainTab: Int, CaseIterable, Identifiable {
-    case arrival = 0
-    case translation = 1
-    case routes = 2
-    case assistant = 3
-    case saved = 4
+    case flight = 0
+    case stay = 1
+    case transport = 2
+    case routes = 3
+    case translation = 4
+    case assistant = 5
+    case saved = 6
 
     var id: Int { rawValue }
 
     var title: String {
         switch self {
-        case .arrival: return "Varış ve Ulaşım"
+        case .flight: return "Uçuş"
+        case .stay: return "Konaklama"
+        case .transport: return "Ulaşım"
+        case .routes: return "Rota"
         case .translation: return "Çeviri"
-        case .routes: return "Rota ve Keşfet"
         case .assistant: return "Asistan"
-        case .saved: return "Kaydedilenler"
+        case .saved: return "Kasa"
         }
     }
 
     var systemImage: String {
         switch self {
-        case .arrival: return "airplane.arrival"
-        case .translation: return "character.bubble.fill"
+        case .flight: return "airplane.departure"
+        case .stay: return "bed.double.fill"
+        case .transport: return "tram.fill"
         case .routes: return "map.fill"
+        case .translation: return "character.bubble.fill"
         case .assistant: return "sparkles.rectangle.stack.fill"
         case .saved: return "bookmark.fill"
         }
@@ -52,7 +58,7 @@ enum TranslationModeTab: String, CaseIterable, Identifiable {
 @MainActor
 @Observable
 final class AppState {
-    var selectedTab: MainTab = .arrival
+    var selectedTab: MainTab = .flight
     var selectedTranslationMode: TranslationModeTab = .liveAudio
     var pendingSharedImage: UIImage?
     var activeCityContext: String = "Roma"
