@@ -928,4 +928,83 @@ html, body {
   flex-wrap: wrap;
 }
 
+/* Hat / Otobüs Numarası & Biniş Rehberi */
+.line-badges-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 6px;
+}
+
+.line-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  color: #fff;
+  background: var(--primary);
+}
+
+.line-badge.bus {
+  background: #D9531E;
+}
+
+.line-badge.metro {
+  background: #1C6DD0;
+}
+
+.line-badge.train {
+  background: #157A4C;
+}
+
+.line-badge.tram {
+  background: #8E44AD;
+}
+
+.line-badge.taxi {
+  background: #B9770E;
+}
+
+.line-arrow {
+  color: var(--text-secondary);
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.transit-legs-box {
+  margin-top: 10px;
+  padding: 11px 12px;
+  border-radius: 12px;
+  background: var(--bg-tertiary);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.transit-leg-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed var(--border-subtle);
+}
+
+.transit-leg-row:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.leg-direction {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--primary);
+  margin-top: 2px;
+}
+
+
 

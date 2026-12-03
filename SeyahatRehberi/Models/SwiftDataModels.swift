@@ -75,6 +75,7 @@ final class TransportOptionRecord {
     var luggageFriendliness: String
     var notes: String
     var boardingPoint: String
+    var transitLegs: [TransitLeg]
 
     var arrivalGuide: ArrivalGuideRecord?
 
@@ -100,6 +101,7 @@ final class TransportOptionRecord {
         luggageFriendliness: String,
         notes: String,
         boardingPoint: String,
+        transitLegs: [TransitLeg] = [],
         ticketGuide: TicketGuideRecord? = nil
     ) {
         self.id = id
@@ -115,6 +117,7 @@ final class TransportOptionRecord {
         self.luggageFriendliness = luggageFriendliness
         self.notes = notes
         self.boardingPoint = boardingPoint
+        self.transitLegs = transitLegs
         self.ticketGuide = ticketGuide
     }
 }
@@ -418,6 +421,7 @@ extension ArrivalGuideRecord {
                 luggageFriendliness: opt.luggageFriendliness,
                 notes: opt.notes,
                 boardingPoint: opt.boardingPoint,
+                transitLegs: opt.transitLegs ?? [],
                 ticketGuide: TicketGuideRecord(from: opt.ticketGuide)
             )
         }

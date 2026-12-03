@@ -40,6 +40,36 @@ struct TransportComparisonCard: View {
                     Spacer()
                 }
 
+                if !option.transitLegs.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Bineceğiniz Taşıt & Hat Numaraları")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(.primary)
+
+                        ForEach(Array(option.transitLegs.enumerated()), id: \.element.id) { index, leg in
+                            HStack(alignment: .top, spacing: 8) {
+                                Text("\(index + 1). \(leg.lineCode)")
+                                    .font(.caption2.weight(.bold))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
+                                    .background(legColor(for: leg.vehicleType), in: RoundedRectangle(cornerRadius: 7))
+
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("\(leg.fromStop) → \(leg.toStop)")
+                                        .font(.caption.weight(.semibold))
+                                    Text("Yön Tabelası: \(leg.direction) • ~\(leg.durationMin) dk")
+                                        .font(.caption2)
+                                        .foregroundStyle(AppTheme.primary)
+                                }
+                            }
+                        }
+                    }
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+                }
+
                 // Karşılaştırma Metrikleri
                 HStack(spacing: 12) {
                     metricBox(
@@ -110,5 +140,15 @@ struct TransportComparisonCard: View {
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    private func legColor(for vehicleType: String) -> Color {
+        switch vehicleType.lowercased() {
+        case "bus": return AppTheme.accent
+        case "train": return AppTheme.success
+        case "tram": return .purple
+        case "taxi": return AppTheme.warning
+        default: return AppTheme.primary
+        }
     }
 }

@@ -25,39 +25,42 @@ window.TRAVEL_DB = {
       transportOptions: [
         {
           mode: "Tren",
-          providerName: "Trenitalia",
-          routeLineName: "Leonardo Express (Direkt)",
-          estimatedMinutes: 32,
-          estimatedCostLocal: 14,
+          providerName: "Trenitalia + ATAC",
+          routeLineName: "Leonardo Express → Otobüs 40 / 64",
+          estimatedMinutes: 42,
+          estimatedCostLocal: 15.5,
           currencyCode: "EUR",
-          estimatedCostTRY: 530,
-          transfersCount: 0,
+          estimatedCostTRY: 590,
+          transfersCount: 1,
           operatingHours: "06:08 - 23:23",
           luggageFriendliness: "Çok Yüksek (geniş valiz rafları)",
           boardingPoint: "Havalimanı Tren İstasyonu (Terminal 3 karşısı)",
-          notes: "Trafikten etkilenmez, her 15 dakikada bir kalkar ve duraksız Termini'ye ulaşır.",
+          notes: "Trafikten etkilenmeden 32 dk'da Termini'ye ulaşır; oteliniz Navona/merkezdeyse ön kapıdan 40 veya 64 nolu otobüse aktarma yapılır.",
+          transitLegs: [
+            { vehicleType: "train", lineCode: "Leonardo Express", fromStop: "Fiumicino Aeroporto (Peron 23/24)", toStop: "Roma Termini", direction: "Roma Termini (Direkt / Duraksız)", durationMin: 32 },
+            { vehicleType: "bus", lineCode: "Otobüs 40 veya 64", fromStop: "Termini (Piazza dei Cinquecento - Peron G/H)", toStop: "Corso Vittorio Emanuele / Argentina", direction: "Borgo Sant'Angelo / San Pietro yönü", durationMin: 10 }
+          ],
           ticketGuide: {
-            title: "Leonardo Express Havalimanı Treni",
+            title: "Leonardo Express + Şehir İçi Otobüs 40/64",
             category: "Havalimanı Ulaşımı",
             city: "Roma",
-            priceSummary: "14 € (~530 ₺) • Tek yön",
+            priceSummary: "14 € (Tren) + 1,50 € (Otobüs 40/64) = 15,50 € (~590 ₺)",
             channels: [
               { type: "Bilet Otomatı", name: "Trenitalia Kırmızı/Yeşil Otomatlar", instructions: "İngilizce menüyü seçip 'Fiumicino Aeroporto → Roma Termini' hattını seçin. Temassız kart veya nakit geçerlidir." },
               { type: "Resmi Mobil Uygulama", name: "Trenitalia Uygulaması", instructions: "Uçak iner inmez QR kodlu bilet alabilirsiniz; gişe sırası beklemezsiniz.", url: "https://www.trenitalia.com" },
-              { type: "Fiziksel Gişe", name: "Trenitalia Gişesi ve Tabacchi Büfeleri", instructions: "İstasyon girişindeki gişeden veya 'T' tabelalı büfelerden satın alabilirsiniz." },
-              { type: "Temassız Kart / Apple Pay", name: "Tap&Tap Turnike Geçişi", instructions: "Doğrudan Apple Pay veya temassız kartınızı turnikeye okutarak binebilirsiniz." }
+              { type: "Temassız Kart / Apple Pay", name: "Otobüs 40/64 İçinde Tap&Go", instructions: "Termini'den 40 veya 64 nolu otobüse binince doğrudan Apple Pay / temassız kartınızı cihazda okutun (1,50 €)." }
             ],
             touristPasses: [
-              { name: "Roma Pass 72 Saat", durationText: "72 Saat", priceText: "58,50 €", savingsNote: "Şehir içi ulaşımı kapsar (Leonardo Express ayrıca alınır).", whereToBuy: "romapass.it" }
+              { name: "Roma Pass 72 Saat", durationText: "72 Saat", priceText: "58,50 €", savingsNote: "Şehir içi otobüs (40/64) ve metroları kapsar (Leonardo Express ayrıca alınır).", whereToBuy: "romapass.it" }
             ],
-            validationRules: "Kağıt bilet aldıysanız trene binmeden önce perondaki yeşil/sarı cihazlara mutlaka okutun; aksi halde yüksek ceza kesilir.",
-            insiderTips: ["Dijital QR biletlerde ayrıca makine onayı gerekmez.", "Gidiş-dönüş birlikte almak zorunda değilsiniz, fiyat sabittir."]
+            validationRules: "Kağıt tren biletini binmeden önce perondaki yeşil/sarı cihazlara mutlaka okutun.",
+            insiderTips: ["40 Express daha az durakta durduğu için 64'ten daha hızlıdır.", "Gece 23:30 sonrası Termini'den merkez yönüne nMA / nMB gece otobüsleri çalışır."]
           }
         },
         {
           mode: "Havalimanı Servisi",
           providerName: "Terravision / SIT Bus",
-          routeLineName: "FCO → Roma Termini Ekspres Otobüs",
+          routeLineName: "Terravision (Peron 14) + Otobüs 64 / 70",
           estimatedMinutes: 55,
           estimatedCostLocal: 6,
           currencyCode: "EUR",
@@ -65,26 +68,30 @@ window.TRAVEL_DB = {
           transfersCount: 0,
           operatingHours: "05:35 - 00:30",
           luggageFriendliness: "Yüksek (valizler alt bagajda)",
-          boardingPoint: "Terminal 3 Dış Hatlar Çıkışı, Peron 14",
-          notes: "En ekonomik direkt seçenek. Online alımda 6 €, gişede 7 €'dur.",
+          boardingPoint: "Terminal 3 Dış Hatlar Çıkışı, Otobüs Peronu 14",
+          notes: "En ekonomik direkt seçenek. Online alımda 6 €, gişede 7 €'dur. SIT Bus (Peron 12) ayrıca Vatikan/Cavour durağında da indirir.",
+          transitLegs: [
+            { vehicleType: "bus", lineCode: "Terravision #14", fromStop: "FCO Terminal 3 — Peron 14", toStop: "Roma Termini (Via Giolitti 38)", direction: "Roma Termini Express", durationMin: 55 },
+            { vehicleType: "bus", lineCode: "Otobüs 64 veya 70", fromStop: "Termini Otobüs Meydanı", toStop: "Piazza Navona / Largo Argentina", direction: "San Pietro / Clodio yönü (isteğe bağlı)", durationMin: 12 }
+          ],
           ticketGuide: {
-            title: "Terravision Havalimanı Otobüsü",
+            title: "Terravision Havalimanı Otobüsü (Peron 14)",
             category: "Havalimanı Ulaşımı",
             city: "Roma",
             priceSummary: "6 € (~230 ₺) • Online tek yön",
             channels: [
               { type: "Resmi Web Sitesi", name: "terravision.eu", instructions: "Online bileti alınca gelen QR kodu şoföre göstermeniz yeterlidir. Uçağınız rötar yaparsa sonraki sefere binebilirsiniz.", url: "https://www.terravision.eu" },
-              { type: "Fiziksel Gişe", name: "Terminal 3 Otobüs Peronu Gişesi", instructions: "Peron 14 yanındaki gişeden kartla veya nakit alınabilir." }
+              { type: "Fiziksel Gişe", name: "Terminal 3 Peron 14 Gişesi", instructions: "Peron 14 yanındaki gişeden kartla veya nakit alınabilir." }
             ],
             touristPasses: [],
             validationRules: "Telefondaki QR kodu binişte okutmanız yeterlidir.",
-            insiderTips: ["17:00-19:30 arası şehir trafiği nedeniyle yolculuk 70 dakikayı bulabilir."]
+            insiderTips: ["Vatikan veya Navona'ya gidiyorsanız Peron 12'den kalkan SIT Bus Shuttle ile 'Piazza Cavour' durağında inebilirsiniz."]
           }
         },
         {
           mode: "Metro",
-          providerName: "Trenitalia FL1 + ATAC Metro",
-          routeLineName: "Bölgesel Tren FL1 → Ostiense → Metro B",
+          providerName: "Trenitalia FL1 + ATAC Metro B / Tramvay 8",
+          routeLineName: "Tren FL1 → Metro B (Mavi) / Tramvay 8",
           estimatedMinutes: 50,
           estimatedCostLocal: 9.5,
           currencyCode: "EUR",
@@ -93,18 +100,23 @@ window.TRAVEL_DB = {
           operatingHours: "05:57 - 23:27",
           luggageFriendliness: "Orta (aktarma yürüyüşü var)",
           boardingPoint: "Havalimanı Tren İstasyonu, FL1 Peronu",
-          notes: "Trastevere veya Kolezyum civarında kalıyorsanız Termini'ye uğramadan ekonomik ulaşım sağlar.",
+          notes: "Trastevere veya Kolezyum civarında kalıyorsanız Termini'ye uğramadan FL1 + Tramvay 8 veya Metro B ile ulaşabilirsiniz.",
+          transitLegs: [
+            { vehicleType: "train", lineCode: "Tren FL1", fromStop: "Fiumicino Aeroporto", toStop: "Roma Trastevere veya Roma Ostiense", direction: "Orte / Fara Sabina yönü", durationMin: 27 },
+            { vehicleType: "tram", lineCode: "Tramvay 8", fromStop: "Stazione Trastevere (çıkış önü)", toStop: "Largo di Torre Argentina / Piazza Venezia", direction: "Piazza Venezia yönü (Merkez için)", durationMin: 15 },
+            { vehicleType: "metro", lineCode: "Metro B (Mavi)", fromStop: "Piramide (Ostiense aktarması)", toStop: "Colosseo / Cavour / Termini", direction: "Rebibbia / Jonio yönü (Kolezyum için)", durationMin: 8 }
+          ],
           ticketGuide: {
-            title: "FL1 Bölgesel Tren + Metro B Kombine",
+            title: "FL1 Bölgesel Tren + Metro B / Tramvay 8",
             category: "Havalimanı Ulaşımı",
             city: "Roma",
-            priceSummary: "8 € (FL1) + 1,50 € (Metro) = 9,50 € (~360 ₺)",
+            priceSummary: "8 € (FL1) + 1,50 € (Metro/Tramvay) = 9,50 € (~360 ₺)",
             channels: [
-              { type: "Bilet Otomatı", name: "Trenitalia + ATAC Otomatları", instructions: "FL1 treni için 8 € bilet alın, Ostiense aktarmasında Metro B turnikesinde Apple Pay / temassız kartla 1,50 € ödeyin." }
+              { type: "Bilet Otomatı", name: "Trenitalia + ATAC Otomatları", instructions: "FL1 treni için 8 € bilet alın; Tramvay 8 veya Metro B'de Apple Pay / temassız kartla 1,50 € okutun." }
             ],
             touristPasses: [],
             validationRules: "FL1 kağıt biletini binmeden önce peronda mutlaka onaylatın.",
-            insiderTips: ["Trastevere bölgesine gidiyorsanız doğrudan 'Roma Trastevere' durağında inebilirsiniz."]
+            insiderTips: ["Piazza Navona/Campo de' Fiori için Trastevere'den Tramvay 8'e binmek çok pratiktir."]
           }
         },
         {
@@ -120,6 +132,9 @@ window.TRAVEL_DB = {
           luggageFriendliness: "Çok Yüksek (doğrudan kapıya)",
           boardingPoint: "Terminal 1 ve Terminal 3 Resmi Taksi Durağı",
           notes: "Aurelian Surları içi (tarihi merkez) için resmi sabit 55 € tarife geçerlidir; 4 yolcu ve bagaj dahildir.",
+          transitLegs: [
+            { vehicleType: "taxi", lineCode: "Resmi Beyaz Taksi", fromStop: "Terminal 1 / 3 Resmi TAXI Durağı", toStop: "Konaklama Kapısı (Direkt)", direction: "Sabit 55 € Merkez Tarifesi", durationMin: 40 }
+          ],
           ticketGuide: {
             title: "Roma Resmi Havalimanı Taksisi",
             category: "Havalimanı Ulaşımı",
@@ -147,6 +162,9 @@ window.TRAVEL_DB = {
           luggageFriendliness: "Çok Yüksek",
           boardingPoint: "Terminal 3 NCC / Pick-up Alanı",
           notes: "İtalya'da Uber lisanslı siyah araçlarla çalışır; fiyat uygulama içinde önceden netleşir.",
+          transitLegs: [
+            { vehicleType: "taxi", lineCode: "Uber / FreeNow", fromStop: "Terminal 3 NCC Pick-up Alanı", toStop: "Konaklama Kapısı", direction: "Uygulama İçi Sabit Fiyat", durationMin: 38 }
+          ],
           ticketGuide: {
             title: "Uber / FreeNow Havalimanı Transferi",
             category: "Havalimanı Ulaşımı",
@@ -168,12 +186,12 @@ window.TRAVEL_DB = {
       city: "Paris",
       country: "Fransa",
       currencyCode: "EUR",
-      summary: "CDG'den Paris merkeze en hızlı ve hesaplı toplu taşıma RER B banliyö trenidir. Kalabalık aile veya bol valiz için sabit tarifeli resmi taksiler avantajlıdır.",
+      summary: "CDG'den Paris merkeze en hızlı raylı hat RER B'dir. En ucuz otobüsler 350 ve 351 numaralı belediye otobüsleri, direkt servis ise RoissyBus'tır.",
       steps: [
         { stepNumber: 1, title: "Pasaport ve Gümrük", detail: "Terminal 1 veya 2'de 'Tous Passeports' yönlendirmesini takip edin.", estimatedMinutes: 30, tip: "AB dışı pasaportlarda bekleme 20-40 dk sürebilir." },
         { stepNumber: 2, title: "Bagaj ve Terminal Geçişi", detail: "Terminal 1'e indiyseniz ücretsiz CDGVAL treniyle RER B istasyonuna geçin.", estimatedMinutes: 15, tip: "CDGVAL 4 dakikada bir kalkar." },
-        { stepNumber: 3, title: "Bilet Alımı (Navigo / RER B)", detail: "Ile-de-France Mobilités veya Bonjour RATP uygulamasından doğrudan iPhone Apple Cüzdan'a bilet yükleyebilirsiniz.", estimatedMinutes: 8, tip: "Otomat kuyruğu beklemeden telefonla turnikeden geçebilirsiniz." },
-        { stepNumber: 4, title: "Şehir Merkezine Ulaşım", detail: "RER B ile Gare du Nord, Châtelet-Les Halles veya Saint-Michel duraklarına doğrudan inebilirsiniz.", estimatedMinutes: 35, tip: "Çantanızı ve telefonunuzu kapı kenarında güvende tutun." }
+        { stepNumber: 3, title: "Bilet Alımı (Navigo / RER B)", detail: "Bonjour RATP uygulamasından veya iPhone Apple Cüzdan'dan doğrudan bilet yükleyebilirsiniz.", estimatedMinutes: 8, tip: "Otomat kuyruğu beklemeden telefonla turnikeden geçebilirsiniz." },
+        { stepNumber: 4, title: "Şehir Merkezine Ulaşım", detail: "RER B ile Châtelet-Les Halles'e inip Metro 1/4/7/14 hatlarına ücretsiz aktarma yapabilirsiniz.", estimatedMinutes: 35, tip: "Çantanızı ve telefonunuzu kapı kenarında güvende tutun." }
       ],
       touristPasses: [
         { name: "Navigo Easy + Günlük Kart", durationText: "24 Saat", priceText: "12 € (Havalimanı hariç)", savingsNote: "Şehir içi metro/otobüs sınırsız. Havalimanı tek yön bileti 13 €'dur.", whereToBuy: "iPhone Apple Cüzdan / Bonjour RATP uygulaması" }
@@ -182,32 +200,66 @@ window.TRAVEL_DB = {
         {
           mode: "Tren",
           providerName: "RATP / SNCF",
-          routeLineName: "RER B Banliyö Treni",
-          estimatedMinutes: 35,
+          routeLineName: "RER B → Metro 1 / 4 / 14",
+          estimatedMinutes: 38,
           estimatedCostLocal: 13,
           currencyCode: "EUR",
           estimatedCostTRY: 495,
-          transfersCount: 0,
+          transfersCount: 1,
           operatingHours: "04:56 - 23:56",
           luggageFriendliness: "Orta (yoğun saatlerde kalabalık)",
           boardingPoint: "Aéroport CDG 2 TGV / Terminal 3 İstasyonu",
-          notes: "En hızlı ve güvenilir raylı ulaşım; şehir içi metro aktarması fiyata dahildir.",
+          notes: "En hızlı ve güvenilir raylı ulaşım; şehir içi metro aktarması aynı bilete dahildir.",
+          transitLegs: [
+            { vehicleType: "train", lineCode: "RER B (Mavi)", fromStop: "Aéroport CDG 2 / Terminal 3", toStop: "Gare du Nord veya Châtelet-Les Halles", direction: "Robinson / Saint-Rémy-lès-Chevreuse yönü", durationMin: 32 },
+            { vehicleType: "metro", lineCode: "Metro 1 (Sarı)", fromStop: "Châtelet", toStop: "Saint-Paul / Louvre-Rivoli / Concorde", direction: "Château de Vincennes veya La Défense yönü", durationMin: 6 }
+          ],
           ticketGuide: {
-            title: "Paris Havalimanı RER B Bileti",
+            title: "Paris Havalimanı RER B + Metro Bileti",
             category: "Havalimanı Ulaşımı",
             city: "Paris",
-            priceSummary: "13 € (~495 ₺) • Tek yön",
+            priceSummary: "13 € (~495 ₺) • Metro aktarması dahil",
             channels: [
               { type: "Resmi Mobil Uygulama", name: "Bonjour RATP / Apple Cüzdan", instructions: "iPhone'da Apple Cüzdan → '+' → Ulaşım Kartı → Fransa (Navigo) seçerek anında havalimanı bileti yükleyin.", url: "https://www.bonjour-ratp.fr" },
               { type: "Bilet Otomatı", name: "RATP Bilet Otomatları", instructions: "İngilizce dil seçip 'Airport Ticket' alın; temassız kart geçerlidir." }
             ],
             touristPasses: [],
             validationRules: "Bileti çıkış turnikesinden geçene kadar saklayın; kontrol sık yapılır.",
-            insiderTips: ["Apple Cüzdan'a Navigo eklemek en zahmetsiz yöntemdir."]
+            insiderTips: ["Gece 00:00 sonrası RER B yerine N140 veya N143 numaralı Noctilien gece otobüsleri çalışır."]
           }
         },
         {
           mode: "Otobüs",
+          providerName: "RATP Belediye Otobüsü",
+          routeLineName: "Otobüs 350 / 351 (En Ekonomik)",
+          estimatedMinutes: 75,
+          estimatedCostLocal: 2.5,
+          currencyCode: "EUR",
+          estimatedCostTRY: 95,
+          transfersCount: 0,
+          operatingHours: "06:00 - 22:30",
+          luggageFriendliness: "Orta (standart şehir otobüsü)",
+          boardingPoint: "CDG Roissypole (Terminal 3 Otobüs İstasyonu)",
+          notes: "En ucuz seçenek! 350 nolu otobüs Porte de la Chapelle'e, 351 nolu otobüs Nation meydanına gider.",
+          transitLegs: [
+            { vehicleType: "bus", lineCode: "Otobüs 350", fromStop: "Roissypole (CDG Terminal 3)", toStop: "Porte de la Chapelle (Metro 12)", direction: "Porte de la Chapelle yönü", durationMin: 65 },
+            { vehicleType: "bus", lineCode: "Otobüs 351 (Alternatif)", fromStop: "Roissypole (CDG Terminal 3)", toStop: "Paris Nation (Metro 1, 2, 6, 9)", direction: "Nation yönü", durationMin: 75 }
+          ],
+          ticketGuide: {
+            title: "RATP Otobüs 350 / 351 Bileti",
+            category: "Havalimanı Ulaşımı",
+            city: "Paris",
+            priceSummary: "2 € - 2,50 € (~95 ₺)",
+            channels: [
+              { type: "Resmi Mobil Uygulama", name: "Bonjour RATP (Ticket Bus-Tram)", instructions: "Standart otobüs bileti 350 ve 351 hatlarında geçerlidir." }
+            ],
+            touristPasses: [],
+            validationRules: "Ön kapıdan binip cihazda okutun.",
+            insiderTips: ["Nation durağına giden 351 hattından doğrudan Metro 1'e aktarma yapabilirsiniz."]
+          }
+        },
+        {
+          mode: "Havalimanı Servisi",
           providerName: "RATP",
           routeLineName: "RoissyBus (CDG → Opéra)",
           estimatedMinutes: 65,
@@ -219,6 +271,9 @@ window.TRAVEL_DB = {
           luggageFriendliness: "Yüksek",
           boardingPoint: "Tüm Terminaller RoissyBus Durağı",
           notes: "Doğrudan Paris Opéra meydanına gider; merdiven/aktarma derdi yoktur.",
+          transitLegs: [
+            { vehicleType: "bus", lineCode: "RoissyBus", fromStop: "CDG Terminal 1 / 2 / 3", toStop: "Paris Opéra (Rue Scribe)", direction: "Paris-Opéra (Direkt)", durationMin: 65 }
+          ],
           ticketGuide: {
             title: "RoissyBus Bileti",
             category: "Havalimanı Ulaşımı",
@@ -230,7 +285,7 @@ window.TRAVEL_DB = {
             ],
             touristPasses: [],
             validationRules: "Binişte cihazda okutun.",
-            insiderTips: ["Opéra çevresinde kalıyorsanız RER'den daha konforludur."]
+            insiderTips: ["Opéra'dan Metro 3, 7, 8 ve 29/95 nolu otobüslere kolayca geçilir."]
           }
         },
         {
@@ -246,6 +301,9 @@ window.TRAVEL_DB = {
           luggageFriendliness: "Çok Yüksek",
           boardingPoint: "Resmi TAXI Çıkış Kapıları",
           notes: "Sağ Yaka (Rive Droite) 56 €, Sol Yaka (Rive Gauche) 65 € sabit tarifedir.",
+          transitLegs: [
+            { vehicleType: "taxi", lineCode: "Resmi Taksi (G7)", fromStop: "Terminal Resmi TAXI Sırası", toStop: "Konaklama Kapısı", direction: "Sağ Yaka 56 € / Sol Yaka 65 € Sabit", durationMin: 48 }
+          ],
           ticketGuide: {
             title: "Paris Resmi Havalimanı Taksisi",
             category: "Havalimanı Ulaşımı",
@@ -268,11 +326,11 @@ window.TRAVEL_DB = {
       city: "Tokyo",
       country: "Japonya",
       currencyCode: "JPY",
-      summary: "Haneda şehir merkezine çok yakındır. iPhone Apple Cüzdan'a saniyeler içinde dijital Suica ekleyip Monorail veya Keikyu hattıyla 20-30 dakikada merkeze ulaşabilirsiniz.",
+      summary: "Haneda'dan merkeze Tokyo Monorail + JR Yamanote (JY) veya Keikyu Airport Line + Toei Asakusa (A) hatlarıyla 25-35 dakikada ulaşılır.",
       steps: [
         { stepNumber: 1, title: "Visit Japan Web QR & Pasaport", detail: "Uçuş öncesi doldurduğunuz Visit Japan Web QR kodunu pasaport ve gümrükte okutun.", estimatedMinutes: 25, tip: "QR kodun ekran görüntüsünü çevrimdışı saklayın." },
         { stepNumber: 2, title: "Apple Cüzdan'a Suica Ekleme", detail: "iPhone → Cüzdan → '+' → Ulaşım Kartı → Japonya → Suica seçip Apple Pay ile 2.000-3.000 JPY yükleyin.", estimatedMinutes: 3, tip: "Fiziksel kart aramanıza hiç gerek kalmaz!" },
-        { stepNumber: 3, title: "Tren / Monorail Binişi", detail: "Terminal 3 alt katından Tokyo Monorail (Hamamatsucho yönü) veya Keikyu Line (Shinagawa yönü) peronuna inin.", estimatedMinutes: 6, tip: "Tabelalar İngilizce ve renk kodludur." }
+        { stepNumber: 3, title: "Tren / Monorail Binişi", detail: "Terminal 3 alt katından Tokyo Monorail (Hamamatsucho yönü) veya Keikyu Line (Shinagawa yönü) peronuna inin.", estimatedMinutes: 6, tip: "Tabelalar İngilizce ve hat kodludur (JY, A, KK)." }
       ],
       touristPasses: [
         { name: "Tokyo Subway Ticket (24/48/72 Saat)", durationText: "72 Saat", priceText: "1.500 ¥ (~350 ₺)", savingsNote: "Tokyo Metro + Toei hatlarında sınırsız yolculuk.", whereToBuy: "Haneda Terminal 3 Turist Danışma veya Klook" }
@@ -280,25 +338,29 @@ window.TRAVEL_DB = {
       transportOptions: [
         {
           mode: "Tren",
-          providerName: "Tokyo Monorail",
-          routeLineName: "Haneda → Hamamatsucho (Yamanote Aktarma)",
-          estimatedMinutes: 18,
-          estimatedCostLocal: 520,
+          providerName: "Tokyo Monorail + JR East",
+          routeLineName: "Tokyo Monorail (MO) → JR Yamanote (JY)",
+          estimatedMinutes: 34,
+          estimatedCostLocal: 730,
           currencyCode: "JPY",
-          estimatedCostTRY: 120,
-          transfersCount: 0,
+          estimatedCostTRY: 170,
+          transfersCount: 1,
           operatingHours: "05:11 - 00:05",
           luggageFriendliness: "Yüksek",
           boardingPoint: "Terminal 3, 2. Kat Monorail Girişi",
-          notes: "En hızlı ve manzaralı seçenek; Hamamatsucho'da JR Yamanote çember hattına bağlanır.",
+          notes: "En hızlı ve manzaralı seçenek; Hamamatsucho'da yeşil JR Yamanote (JY) hattına geçilir.",
+          transitLegs: [
+            { vehicleType: "train", lineCode: "Tokyo Monorail (MO)", fromStop: "Haneda Airport Terminal 3 (MO08)", toStop: "Hamamatsucho (MO01)", direction: "Haneda Express — Hamamatsucho yönü", durationMin: 14 },
+            { vehicleType: "train", lineCode: "JR Yamanote (JY)", fromStop: "Hamamatsucho (JY28)", toStop: "Shibuya (JY20) / Shinjuku (JY17) / Tokyo (JY01)", direction: "Saat yönü (Shibuya/Shinjuku) veya tersi (Tokyo)", durationMin: 20 }
+          ],
           ticketGuide: {
-            title: "Tokyo Monorail & Suica Geçişi",
+            title: "Tokyo Monorail + JR Yamanote (Suica)",
             category: "Havalimanı Ulaşımı",
             city: "Tokyo",
-            priceSummary: "520 ¥ (~120 ₺)",
+            priceSummary: "520 ¥ + 210 ¥ = 730 ¥ (~170 ₺)",
             channels: [
-              { type: "Temassız Kart / Apple Pay", name: "iPhone Apple Cüzdan (Suica / PASMO)", instructions: "Telefonu turnikeye yaklaştırın; Face ID bile gerekmeden Express Transit ile geçersiniz." },
-              { type: "Bilet Otomatı", name: "Monorail Bilet Otomatı", instructions: "İngilizce menüden tek yön 520 ¥ bilet alabilirsiniz." }
+              { type: "Temassız Kart / Apple Pay", name: "iPhone Apple Cüzdan (Suica / PASMO)", instructions: "Telefonu turnikeye yaklaştırın; Express Transit ile anında geçersiniz." },
+              { type: "Bilet Otomatı", name: "Monorail Bilet Otomatı", instructions: "İngilizce menüden tek yön bilet alabilirsiniz." }
             ],
             touristPasses: [],
             validationRules: "Hem girişte hem çıkışta aynı kartı/telefonu okutun.",
@@ -306,9 +368,38 @@ window.TRAVEL_DB = {
           }
         },
         {
+          mode: "Metro",
+          providerName: "Keikyu + Toei Subway",
+          routeLineName: "Keikyu Line (KK) → Asakusa Metro (A)",
+          estimatedMinutes: 32,
+          estimatedCostLocal: 580,
+          currencyCode: "JPY",
+          estimatedCostTRY: 135,
+          transfersCount: 0,
+          operatingHours: "05:26 - 23:48",
+          luggageFriendliness: "Yüksek",
+          boardingPoint: "Terminal 3, B2 Katı Keikyu Peronu",
+          notes: "Ginza, Shimbashi ve Asakusa bölgelerine aktarmasız (bazı seferler doğrudan Asakusa Metro hattına devam eder).",
+          transitLegs: [
+            { vehicleType: "train", lineCode: "Keikyu Airport (KK)", fromStop: "Haneda Terminal 3 (KK16)", toStop: "Shinagawa (KK01) → Higashi-Ginza (A11)", direction: "Airport Rapid Limited Express (Asakusa/Narita yönü)", durationMin: 32 }
+          ],
+          ticketGuide: {
+            title: "Keikyu Airport Line Bileti",
+            category: "Havalimanı Ulaşımı",
+            city: "Tokyo",
+            priceSummary: "330 ¥ - 580 ¥ (~135 ₺)",
+            channels: [
+              { type: "Temassız Kart / Apple Pay", name: "Apple Cüzdan Suica", instructions: "Turnikeye telefonunuzu okutmanız yeterli." }
+            ],
+            touristPasses: [],
+            validationRules: "Giriş ve çıkışta okutun.",
+            insiderTips: ["Ginza ve Asakusa otelleri için en ekonomik ve direkt hattır."]
+          }
+        },
+        {
           mode: "Havalimanı Servisi",
           providerName: "Airport Limousine Bus",
-          routeLineName: "Shinjuku / Shibuya / Tokyo Station Otobüsü",
+          routeLineName: "Limousine Bus — Peron 3/4 (Shinjuku/Shibuya)",
           estimatedMinutes: 45,
           estimatedCostLocal: 1400,
           currencyCode: "JPY",
@@ -316,8 +407,11 @@ window.TRAVEL_DB = {
           transfersCount: 0,
           operatingHours: "06:00 - 00:20",
           luggageFriendliness: "Çok Yüksek (valizleri görevliler yerleştirir)",
-          boardingPoint: "Terminal 3 Geliş Katı Otobüs Gişesi",
-          notes: "Büyük valizlerle doğrudan büyük otellerin ve Shinjuku/Shibuya merkezinin önüne gider.",
+          boardingPoint: "Terminal 3 Geliş Katı Otobüs Peronu 3 / 4",
+          notes: "Büyük valizlerle doğrudan Busta Shinjuku veya Shibuya istasyonu önüne gider.",
+          transitLegs: [
+            { vehicleType: "bus", lineCode: "Limousine Bus #3", fromStop: "Haneda Terminal 3 — Peron 3", toStop: "Shinjuku Expressway Bus Terminal (Busta)", direction: "Shinjuku Station West / Busta Shinjuku", durationMin: 45 }
+          ],
           ticketGuide: {
             title: "Limousine Bus Bileti",
             category: "Havalimanı Ulaşımı",
@@ -344,6 +438,9 @@ window.TRAVEL_DB = {
           luggageFriendliness: "Çok Yüksek",
           boardingPoint: "Terminal 3 Taksi Durağı",
           notes: "Arka kapılar şoför tarafından otomatik açılıp kapanır; elinizle kapatmayın.",
+          transitLegs: [
+            { vehicleType: "taxi", lineCode: "GO Taxi / Resmi Taksi", fromStop: "Terminal 3 Taksi Durağı", toStop: "Konaklama Kapısı", direction: "Sabit Bölge Tarifesi", durationMin: 35 }
+          ],
           ticketGuide: {
             title: "Tokyo Havalimanı Taksisi",
             category: "Havalimanı Ulaşımı",
@@ -355,6 +452,325 @@ window.TRAVEL_DB = {
             touristPasses: [],
             validationRules: "Japonya'da takside bahşiş verilmez.",
             insiderTips: ["Otel adresini Japonca yazısıyla şoföre göstermek çok hızlandırır."]
+          }
+        }
+      ]
+    },
+    londra: {
+      airportName: "Londra Heathrow Havalimanı",
+      airportCode: "LHR",
+      city: "Londra",
+      country: "Birleşik Krallık",
+      currencyCode: "GBP",
+      summary: "Heathrow'dan merkeze en dengeli hat Elizabeth Line (Mor Hat), en ekonomik metro ise Piccadilly Line (Lacivert Hat)'tır. Tüm turnikelerde doğrudan Apple Pay / temassız kart geçer.",
+      steps: [
+        { stepNumber: 1, title: "Pasaport ve Bagaj", detail: "Terminal 2, 3, 4 veya 5'ten çıkışta 'Underground / Elizabeth Line' tabelalarını izleyin.", estimatedMinutes: 35, tip: "UK Border görevlisine kalacağınız otel adresini göstermeye hazır olun." },
+        { stepNumber: 2, title: "Bilet Almadan Temassız Geçiş", detail: "Oyster kart almanıza gerek yoktur; iPhone Apple Pay veya temassız kredi kartınız günlük ücret tavanıyla otomatik en ucuz tarifeyi uygular.", estimatedMinutes: 2, tip: "Giriş ve çıkışta hep AYNI kartı/cihazı okutun." },
+        { stepNumber: 3, title: "Hatta Biniş", detail: "Paddington, Bond Street, Tottenham Court Road (Soho) için Elizabeth Line; Piccadilly Circus, Leicester Sq için Piccadilly Line kullanın.", estimatedMinutes: 40, tip: "Gece 00:00 sonrası N9 numaralı kırmızı gece otobüsü çalışır." }
+      ],
+      touristPasses: [
+        { name: "Temassız Kart / Apple Pay Günlük Tavan", durationText: "Günlük Otomatik", priceText: "8,50 £ (Zone 1-2 tavan)", savingsNote: "Aynı kartla gün boyu ne kadar binerseniz binin tavan ücreti aşmaz.", whereToBuy: "Doğrudan turnikede Apple Pay / Temassız Kart" }
+      ],
+      transportOptions: [
+        {
+          mode: "Tren",
+          providerName: "TfL",
+          routeLineName: "Elizabeth Line (Mor Hat)",
+          estimatedMinutes: 32,
+          estimatedCostLocal: 13.3,
+          currencyCode: "GBP",
+          estimatedCostTRY: 615,
+          transfersCount: 0,
+          operatingHours: "05:12 - 23:57",
+          luggageFriendliness: "Çok Yüksek (geniş klimalı vagonlar)",
+          boardingPoint: "Heathrow Terminals 2&3 / T4 / T5 Elizabeth Line",
+          notes: "Soho, Oxford Street (Bond St / Tottenham Court Rd) ve Liverpool Street'e aktarmasız ve çok hızlı gider.",
+          transitLegs: [
+            { vehicleType: "train", lineCode: "Elizabeth Line", fromStop: "Heathrow T2&3 / T5", toStop: "Paddington / Bond Street / Tottenham Court Rd", direction: "Abbey Wood / Shenfield yönü", durationMin: 32 }
+          ],
+          ticketGuide: {
+            title: "Elizabeth Line Temassız Geçiş",
+            category: "Havalimanı Ulaşımı",
+            city: "Londra",
+            priceSummary: "13,30 £ (~615 ₺)",
+            channels: [
+              { type: "Temassız Kart / Apple Pay", name: "TfL Contactless", instructions: "Bilet almadan doğrudan telefonunuzu sarı okuyucuya dokundurun." }
+            ],
+            touristPasses: [],
+            validationRules: "Hem girişte hem çıkışta aynı kartı okutun.",
+            insiderTips: ["Heathrow Express'in yarı fiyatına neredeyse aynı konforla merkezin tam içine iner."]
+          }
+        },
+        {
+          mode: "Metro",
+          providerName: "London Underground",
+          routeLineName: "Piccadilly Line (Lacivert Hat)",
+          estimatedMinutes: 52,
+          estimatedCostLocal: 5.6,
+          currencyCode: "GBP",
+          estimatedCostTRY: 260,
+          transfersCount: 0,
+          operatingHours: "05:02 - 23:45 (Cuma-Cmt 24 saat)",
+          luggageFriendliness: "Orta",
+          boardingPoint: "Heathrow Underground İstasyonu",
+          notes: "Londra merkeze (South Kensington, Knightsbridge, Piccadilly Circus, Covent Garden) en ucuz raylı seçenek.",
+          transitLegs: [
+            { vehicleType: "metro", lineCode: "Piccadilly Line", fromStop: "Heathrow T2&3 / T4 / T5", toStop: "South Kensington / Piccadilly Circus / Covent Garden", direction: "Cockfosters (Eastbound) yönü", durationMin: 52 }
+          ],
+          ticketGuide: {
+            title: "Piccadilly Line Metro",
+            category: "Havalimanı Ulaşımı",
+            city: "Londra",
+            priceSummary: "5,60 £ (~260 ₺)",
+            channels: [
+              { type: "Temassız Kart / Apple Pay", name: "TfL Contactless", instructions: "Turnikede doğrudan Apple Pay veya temassız kart okutun." }
+            ],
+            touristPasses: [],
+            validationRules: "Giriş ve çıkışta okutun.",
+            insiderTips: ["Cuma ve Cumartesi geceleri 24 saat (Night Tube) çalışır."]
+          }
+        },
+        {
+          mode: "Otobüs",
+          providerName: "TfL / National Express",
+          routeLineName: "Gece Otobüsü N9 / National Express A10",
+          estimatedMinutes: 65,
+          estimatedCostLocal: 1.75,
+          currencyCode: "GBP",
+          estimatedCostTRY: 80,
+          transfersCount: 0,
+          operatingHours: "N9: 23:45 - 05:30 • National Express: 24 Saat",
+          luggageFriendliness: "Orta (N9) / Yüksek (National Express)",
+          boardingPoint: "Heathrow Central Bus Station (Peron 14-19)",
+          notes: "Gece uçuşunda N9 numaralı kırmızı çift katlı otobüs sadece 1,75 £'a doğrudan Trafalgar Square / Aldwych'e gider!",
+          transitLegs: [
+            { vehicleType: "bus", lineCode: "Otobüs N9 (Gece)", fromStop: "Heathrow Central Bus Station", toStop: "Kensington / Hyde Park / Trafalgar Square", direction: "Aldwych yönü", durationMin: 65 }
+          ],
+          ticketGuide: {
+            title: "Londra Otobüs N9 (Gece) / 105 / 111",
+            category: "Havalimanı Ulaşımı",
+            city: "Londra",
+            priceSummary: "1,75 £ (~80 ₺) — 1 saat içinde sınırsız otobüs aktarması",
+            channels: [
+              { type: "Temassız Kart / Apple Pay", name: "Otobüs İçi Sarı Okuyucu", instructions: "Londra otobüslerinde nakit geçmez; yalnızca Apple Pay veya temassız kart okutulur." }
+            ],
+            touristPasses: [],
+            validationRules: "Sadece binişte okutun (otobüste inerken okutulmaz).",
+            insiderTips: ["Gündüz Victoria Coach Station için National Express otobüsü (~7-10 £) tercih edilebilir."]
+          }
+        }
+      ]
+    },
+    barselona: {
+      airportName: "Barselona El Prat Havalimanı",
+      airportCode: "BCN",
+      city: "Barselona",
+      country: "İspanya",
+      currencyCode: "EUR",
+      summary: "Barselona merkeze (Plaça Catalunya) en pratik seçenek Aerobús A1 (T1) veya A2 (T2), en ucuz seçenek ise 46 numaralı belediye otobüsüdür.",
+      steps: [
+        { stepNumber: 1, title: "Terminal Kontrolü (T1 / T2)", detail: "Türk Hava Yolları ve Pegasus genellikle Terminal 1'e iner. T1 çıkışında mavi Aerobús A1 ve TMB 46 durakları hemen alt kattadır.", estimatedMinutes: 25, tip: "A1 sadece Terminal 1'den, A2 sadece Terminal 2'den kalkar." },
+        { stepNumber: 2, title: "Bilet Seçimi (T-Casual Kart)", detail: "Şehir içinde 10 binişlik T-Casual kart (12,15 €) 46 nolu otobüste ve R2 Nord treninde geçer; ancak Metro L9 Sud havalimanı durağında ayrıca havalimanı bileti gerekir.", estimatedMinutes: 5, tip: "T-Casual kartı T2 tren istasyonu veya metro otomatlarından alabilirsiniz." }
+      ],
+      touristPasses: [
+        { name: "Hola Barcelona (48/72/96 Saat)", durationText: "72 Saat", priceText: "25,50 €", savingsNote: "Havalimanı Metro L9 Sud dahil tüm şehir içi metro, otobüs ve tramvay sınırsız.", whereToBuy: "TMB Metro otomatları veya holabarcelona.com" }
+      ],
+      transportOptions: [
+        {
+          mode: "Havalimanı Servisi",
+          providerName: "Aerobús",
+          routeLineName: "Aerobús A1 (T1) / A2 (T2)",
+          estimatedMinutes: 35,
+          estimatedCostLocal: 7.25,
+          currencyCode: "EUR",
+          estimatedCostTRY: 275,
+          transfersCount: 0,
+          operatingHours: "7/24 (5-10 dakikada bir)",
+          luggageFriendliness: "Çok Yüksek",
+          boardingPoint: "T1 Geliş Katı (A1) / T2B-C (A2)",
+          notes: "7/24 çalışır; Plaça Espanya, Gran Via ve Plaça Catalunya'ya doğrudan gider.",
+          transitLegs: [
+            { vehicleType: "bus", lineCode: "Aerobús A1 / A2", fromStop: "BCN Terminal 1 (A1) / Terminal 2 (A2)", toStop: "Plaça Espanya → Plaça Catalunya", direction: "Plaça Catalunya (Merkez)", durationMin: 35 }
+          ],
+          ticketGuide: {
+            title: "Aerobús A1 / A2 Bileti",
+            category: "Havalimanı Ulaşımı",
+            city: "Barselona",
+            priceSummary: "7,25 € (~275 ₺) • Gidiş-Dönüş 12,50 €",
+            channels: [
+              { type: "Bilet Otomatı", name: "Durak Mavi Otomatları", instructions: "Durak başındaki otomatlardan veya otobüs içi kart okuyucudan alınabilir." },
+              { type: "Resmi Web Sitesi", name: "aerobusbarcelona.es", instructions: "QR biletle anında biniş.", url: "https://aerobusbarcelona.es" }
+            ],
+            touristPasses: [],
+            validationRules: "Binişte QR kodu okutun.",
+            insiderTips: ["Gidiş-dönüş (12,50 €) alırsanız dönüşünüzde 90 güne kadar geçerlidir."]
+          }
+        },
+        {
+          mode: "Otobüs",
+          providerName: "TMB Belediye Otobüsü",
+          routeLineName: "Otobüs 46 (Gündüz) / N17-N18 (Gece)",
+          estimatedMinutes: 45,
+          estimatedCostLocal: 2.55,
+          currencyCode: "EUR",
+          estimatedCostTRY: 97,
+          transfersCount: 0,
+          operatingHours: "46: 04:50 - 23:50 • N17/N18: 22:00 - 05:00",
+          luggageFriendliness: "Orta",
+          boardingPoint: "T1 ve T2 Belediye Otobüs Durağı",
+          notes: "En ucuz seçenek! 46 nolu otobüs Plaça Espanya'ya gider; gece N17 (T1) ve N18 (T1+T2) doğrudan Plaça Catalunya'ya gider.",
+          transitLegs: [
+            { vehicleType: "bus", lineCode: "Otobüs 46", fromStop: "BCN Terminal 1 / Terminal 2", toStop: "Plaça Espanya (Metro L1 / L3)", direction: "Pl. Espanya yönü", durationMin: 40 },
+            { vehicleType: "bus", lineCode: "Otobüs N17 / N18", fromStop: "BCN Terminal 1 / 2 (Gece)", toStop: "Plaça Catalunya", direction: "Ronda Universitat / Pl. Catalunya", durationMin: 45 }
+          ],
+          ticketGuide: {
+            title: "TMB Otobüs 46 & Gece N17/N18",
+            category: "Havalimanı Ulaşımı",
+            city: "Barselona",
+            priceSummary: "2,55 € (~97 ₺) • T-Casual ile 1,21 €",
+            channels: [
+              { type: "Temassız Kart / Apple Pay", name: "Otobüs İçi Temassız Ödeme", instructions: "Şoför yanındaki okuyucudan Apple Pay / temassız kartla tek biniş ödeyebilirsiniz." }
+            ],
+            touristPasses: [],
+            validationRules: "Binişte kartınızı okutun.",
+            insiderTips: ["T-Casual kartınız varsa 46 ve N17/N18 otobüslerinde sadece 1,21 €'ya gelir."]
+          }
+        },
+        {
+          mode: "Metro",
+          providerName: "TMB Metro",
+          routeLineName: "Metro L9 Sud (Turuncu) → L1 / L3 / L5",
+          estimatedMinutes: 42,
+          estimatedCostLocal: 5.5,
+          currencyCode: "EUR",
+          estimatedCostTRY: 210,
+          transfersCount: 1,
+          operatingHours: "05:00 - 00:00 (Cmt 24 saat)",
+          luggageFriendliness: "Yüksek",
+          boardingPoint: "T1 ve T2 Alt Kat Metro Girişi",
+          notes: "Trafikten etkilenmez; Collblanc durağından L5 (Sagrada Familia yönü) veya Torrassa'dan L1 (Catalunya yönü) aktarması yapılır.",
+          transitLegs: [
+            { vehicleType: "metro", lineCode: "Metro L9 Sud", fromStop: "Aeroport T1 / T2", toStop: "Torrassa (L1) veya Collblanc (L5)", direction: "Zona Universitària yönü", durationMin: 26 },
+            { vehicleType: "metro", lineCode: "Metro L1 / L5", fromStop: "Torrassa / Collblanc", toStop: "Plaça Catalunya (L1) / Sagrada Família (L5)", direction: "Fondo (L1) veya Vall d'Hebron (L5)", durationMin: 16 }
+          ],
+          ticketGuide: {
+            title: "Barselona Metro L9 Sud Havalimanı Bileti",
+            category: "Havalimanı Ulaşımı",
+            city: "Barselona",
+            priceSummary: "5,50 € (~210 ₺) • Hola Barcelona kartıyla ücretsiz",
+            channels: [
+              { type: "Bilet Otomatı", name: "TMB Metro Otomatı", instructions: "'Airport Ticket (Billete Aeropuerto)' veya 'Hola Barcelona' seçin (Not: T-Casual L9 havalimanı durağında geçmez)." }
+            ],
+            touristPasses: [],
+            validationRules: "Bileti çıkış turnikesine kadar saklayın.",
+            insiderTips: ["Hola Barcelona kartı alacaksanız L9 Sud dahil olduğu için çok avantajlıdır."]
+          }
+        }
+      ]
+    },
+    berlin: {
+      airportName: "Berlin Brandenburg Havalimanı",
+      airportCode: "BER",
+      city: "Berlin",
+      country: "Almanya",
+      currencyCode: "EUR",
+      summary: "BER'den Berlin merkeze en hızlı tren FEX (Flughafen-Express), RE8 ve RB23'tür. S-Bahn S9 direkt Alexanderplatz ve Zoologischer Garten'a gider. Tümünde tek ABC bileti (4,40 €) geçerlidir!",
+      steps: [
+        { stepNumber: 1, title: "Tren İstasyonuna İniş", detail: "Terminal 1 geliş katından 'Bahn / Trains' tabelalarını izleyerek doğrudan alt kattaki istasyona inin.", estimatedMinutes: 15, tip: "Bilette mutlaka 'Berlin ABC' bölgesini seçin (AB havalimanını kapsamaz!)." },
+        { stepNumber: 2, title: "Bilet Alımı (BVG / Jelbi)", detail: "BVG Tickets uygulamasından veya kırmızı/sarı otomatlardan 4,40 €'ya Berlin ABC tek bilet (2 saat aktarmalı) alın.", estimatedMinutes: 4, tip: "Kağıt bilet alırsanız perondaki küçük kırmızı/sarı kutuda mutlaka damgalatın!" }
+      ],
+      touristPasses: [
+        { name: "Berlin ABC 24 Saat Kartı", durationText: "24 Saat", priceText: "11,40 €", savingsNote: "Havalimanı treni (FEX/RE8/S9) + tüm metro, tramvay ve otobüsler dahil.", whereToBuy: "BVG Tickets uygulaması veya istasyon otomatı" }
+      ],
+      transportOptions: [
+        {
+          mode: "Tren",
+          providerName: "Deutsche Bahn / VBB",
+          routeLineName: "FEX / RE8 / RB23 (Ekspres Bölgesel Tren)",
+          estimatedMinutes: 28,
+          estimatedCostLocal: 4.4,
+          currencyCode: "EUR",
+          estimatedCostTRY: 168,
+          transfersCount: 0,
+          operatingHours: "7/24 (15-20 dakikada bir)",
+          luggageFriendliness: "Çok Yüksek",
+          boardingPoint: "Flughafen BER İstasyonu, Peron 1-4",
+          notes: "Aynı 4,40 € ABC biletiyle hem hızlı FEX/RE8/RB23 trenlerine hem de şehir içi metro/otobüslere binebilirsiniz!",
+          transitLegs: [
+            { vehicleType: "train", lineCode: "FEX / RE8 / RB23", fromStop: "Flughafen BER (Terminal 1-2)", toStop: "Ostkreuz → Alexanderplatz → Berlin Hauptbahnhof", direction: "Berlin Hbf / Charlottenburg yönü", durationMin: 28 }
+          ],
+          ticketGuide: {
+            title: "VBB Berlin ABC Tek Bilet (FEX / RE8 / S9)",
+            category: "Havalimanı Ulaşımı",
+            city: "Berlin",
+            priceSummary: "4,40 € (~168 ₺) • 2 saat tüm otobüs/metro aktarması dahil",
+            channels: [
+              { type: "Resmi Mobil Uygulama", name: "BVG Tickets / DB Navigator", instructions: "'Single Ticket Berlin ABC' seçip Apple Pay ile saniyeler içinde alın." },
+              { type: "Bilet Otomatı", name: "BVG / DB Otomatları", instructions: "İngilizce dil seçip 'Berlin ABC' seçin. Kağıt bileti peronda damgalatmayı unutmayın!" }
+            ],
+            touristPasses: [],
+            validationRules: "Berlin'de turnike yoktur; ancak sivil bilet kontrolörleri sık gezer (ceza 60 €).",
+            insiderTips: ["RE8 ve RB23 doğrudan Alexanderplatz ve Friedrichstraße'den geçer."]
+          }
+        },
+        {
+          mode: "Metro",
+          providerName: "S-Bahn Berlin",
+          routeLineName: "S-Bahn S9 / S45 + U-Bahn",
+          estimatedMinutes: 46,
+          estimatedCostLocal: 4.4,
+          currencyCode: "EUR",
+          estimatedCostTRY: 168,
+          transfersCount: 0,
+          operatingHours: "04:00 - 01:30 (Hafta sonu 24 saat)",
+          luggageFriendliness: "Yüksek",
+          boardingPoint: "Flughafen BER İstasyonu, Peron 5-6",
+          notes: "S9 hattı aktarmasız Ostbahnhof, Alexanderplatz, Friedrichstraße ve Zoologischer Garten'a gider.",
+          transitLegs: [
+            { vehicleType: "metro", lineCode: "S-Bahn S9", fromStop: "Flughafen BER (T1-2)", toStop: "Alexanderplatz / Hauptbahnhof / Zoo", direction: "Spandau yönü", durationMin: 46 },
+            { vehicleType: "metro", lineCode: "S-Bahn S45 (Güney)", fromStop: "Flughafen BER (T1-2)", toStop: "Südkreuz (Ringbahn S41/S42)", direction: "Südkreuz yönü", durationMin: 35 }
+          ],
+          ticketGuide: {
+            title: "Berlin ABC Bilet (S9 / S45)",
+            category: "Havalimanı Ulaşımı",
+            city: "Berlin",
+            priceSummary: "4,40 € (~168 ₺)",
+            channels: [
+              { type: "Resmi Mobil Uygulama", name: "BVG Tickets", instructions: "Dijital ABC bileti doğrudan geçerlidir." }
+            ],
+            touristPasses: [],
+            validationRules: "Kağıt bileti mutlaka damgalatın.",
+            insiderTips: ["Kreuzberg veya Neukölln için S45 + U7/U8 veya X7 otobüsü çok hızlıdır."]
+          }
+        },
+        {
+          mode: "Otobüs",
+          providerName: "BVG",
+          routeLineName: "Otobüs X7 / X71 → Metro U7",
+          estimatedMinutes: 48,
+          estimatedCostLocal: 4.4,
+          currencyCode: "EUR",
+          estimatedCostTRY: 168,
+          transfersCount: 1,
+          operatingHours: "04:30 - 00:45 (Gece: N7 / N60)",
+          luggageFriendliness: "Orta",
+          boardingPoint: "Terminal 1 Otobüs Durağı A6-A7",
+          notes: "X7 ve X71 ekspres otobüsleri 15 dk'da U7 Rudow metro durağına götürür (Neukölln/Kreuzberg/Charlottenburg için ideal).",
+          transitLegs: [
+            { vehicleType: "bus", lineCode: "Otobüs X7 / X71", fromStop: "BER Terminal 1 (Peron A6)", toStop: "U Rudow", direction: "U Rudow / Alt-Mariendorf yönü", durationMin: 16 },
+            { vehicleType: "metro", lineCode: "Metro U7 (Açık Mavi)", fromStop: "U Rudow", toStop: "Hermannplatz / Yorckstraße / Fehrbelliner Platz", direction: "Rathaus Spandau yönü", durationMin: 32 }
+          ],
+          ticketGuide: {
+            title: "BVG Otobüs X7/X71 + U7 (ABC Bilet)",
+            category: "Havalimanı Ulaşımı",
+            city: "Berlin",
+            priceSummary: "4,40 € (~168 ₺)",
+            channels: [
+              { type: "Resmi Mobil Uygulama", name: "BVG Tickets", instructions: "Otobüs şoförüne gösterip ön kapıdan binin." }
+            ],
+            touristPasses: [],
+            validationRules: "Gece saatlerinde X7 yerine N7 gece otobüsü doğrudan şehre gider.",
+            insiderTips: ["Neukölln ve Kreuzberg'de kalıyorsanız en kısa rotadır."]
           }
         }
       ]

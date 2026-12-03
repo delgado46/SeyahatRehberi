@@ -228,19 +228,22 @@
   function findArrivalTemplate(airportText, hotelText, countryText = '') {
     const q = normalizeTR(airportText + ' ' + hotelText + ' ' + countryText);
     const detected = state.detectedAirport;
-    if (q.includes('paris') || q.includes('cdg') || q.includes('ory')) {
-      const p = structuredClone(window.TRAVEL_DB.arrivals.paris);
-      if (detected) { p.airportName = detected.name; p.airportCode = detected.code; }
-      if (countryText) p.country = countryText;
-      return p;
+    const arrivals = window.TRAVEL_DB.arrivals;
+
+    let selected = null;
+    if (q.includes('paris') || q.includes('cdg') || q.includes('ory')) selected = structuredClone(arrivals.paris);
+    else if (q.includes('tokyo') || q.includes('haneda') || q.includes('narita') || q.includes('hnd') || q.includes('nrt')) selected = structuredClone(arrivals.tokyo);
+    else if (q.includes('londra') || q.includes('london') || q.includes('lhr') || q.includes('lgw') || q.includes('stn')) selected = structuredClone(arrivals.londra);
+    else if (q.includes('barselona') || q.includes('barcelona') || q.includes('bcn')) selected = structuredClone(arrivals.barselona);
+    else if (q.includes('berlin') || q.includes('ber')) selected = structuredClone(arrivals.berlin);
+
+    if (selected) {
+      if (detected) { selected.airportName = detected.name; selected.airportCode = detected.code; }
+      if (countryText) selected.country = countryText;
+      return selected;
     }
-    if (q.includes('tokyo') || q.includes('haneda') || q.includes('narita') || q.includes('hnd') || q.includes('nrt')) {
-      const t = structuredClone(window.TRAVEL_DB.arrivals.tokyo);
-      if (detected) { t.airportName = detected.name; t.airportCode = detected.code; }
-      if (countryText) t.country = countryText;
-      return t;
-    }
-    const base = structuredClone(window.TRAVEL_DB.arrivals.roma);
+
+    const base = structuredClone(arrivals.roma);
     if (!q.includes('roma') && !q.includes('fco')) {
       base.airportName = detected ? detected.name : (airportText || base.airportName);
       base.airportCode = detected ? detected.code : 'INT';
@@ -276,8 +279,9 @@
         const countryContextStr = countryInput ? ` (${countryInput} ülkesinde)` : '';
         const aiPlan = await requestLLMJson(
           cfg,
-          `Sen yurt dışı seyahat uzmanısın. "${airportInput}"${countryContextStr} havalimanından "${hotelInput}" adresine uçaktan iniş anından kapıya kadar adım adım Türkçe varış rehberi ve karşılaştırmalı ulaşım seçenekleri (Tren, Metro, Otobüs, Havalimanı Servisi, Taksi, Araç Çağırma) + her biri için ayrıntılı bilet satın alma rehberi (Fiziksel Gişe, Bilet Otomatı, Resmi Mobil Uygulama, Resmi Web Sitesi, Temassız Kart) üret.
-          Tam olarak şu JSON yapısını döndür: {"airportName":"","airportCode":"","city":"","country":"","currencyCode":"","summary":"","steps":[{"stepNumber":1,"title":"","detail":"","estimatedMinutes":15,"tip":""}],"touristPasses":[{"name":"","durationText":"","priceText":"","savingsNote":"","whereToBuy":""}],"transportOptions":[{"mode":"Tren","providerName":"","routeLineName":"","estimatedMinutes":30,"estimatedCostLocal":12,"currencyCode":"EUR","estimatedCostTRY":450,"transfersCount":0,"operatingHours":"","luggageFriendliness":"","boardingPoint":"","notes":"","ticketGuide":{"title":"","category":"Havalimanı Ulaşımı","city":"","priceSummary":"","channels":[{"type":"Bilet Otomatı","name":"","instructions":"","url":""}],"touristPasses":[],"validationRules":"","insiderTips":[""]}}]}`
+          `Sen yurt dışı seyahat uzmanısın. "${airportInput}"${countryContextStr} havalimanından "${hotelInput}" adresine uçaktan iniş anından kapıya kadar adım adım Türkçe varış rehberi ve karşılaştırmalı ulaşım seçenekleri (Tren, Metro, Otobüs, Havalimanı Servisi, Taksi, Araç Çağırma) üret.
+          ÇOK ÖNEMLİ: Her ulaşım seçeneği için kullanıcının tam olarak HANGİ NUMARALI OTOBÜSE, METRO HATTINA, TRAMVAYA veya TRENE bineceğini, biniş durağını, iniş durağını ve aracın önündeki yön tabelasını 'transitLegs' dizisinde eksiksiz yaz!
+          Tam olarak şu JSON yapısını döndür: {"airportName":"","airportCode":"","city":"","country":"","currencyCode":"","summary":"","steps":[{"stepNumber":1,"title":"","detail":"","estimatedMinutes":15,"tip":""}],"touristPasses":[{"name":"","durationText":"","priceText":"","savingsNote":"","whereToBuy":""}],"transportOptions":[{"mode":"Tren","providerName":"","routeLineName":"","estimatedMinutes":30,"estimatedCostLocal":12,"currencyCode":"EUR","estimatedCostTRY":450,"transfersCount":0,"operatingHours":"","luggageFriendliness":"","boardingPoint":"","notes":"","transitLegs":[{"vehicleType":"bus","lineCode":"Otobüs 40","fromStop":"Biniş Durağı (Peron)","toStop":"İniş Durağı","direction":"Ön Tabela / Yön Adı","durationMin":15}],"ticketGuide":{"title":"","category":"Havalimanı Ulaşımı","city":"","priceSummary":"","channels":[{"type":"Bilet Otomatı","name":"","instructions":"","url":""}],"touristPasses":[],"validationRules":"","insiderTips":[""]}}]}`
         );
         if (aiPlan && Array.isArray(aiPlan.transportOptions) && aiPlan.transportOptions.length > 0) {
           plan = { ...aiPlan, destinationAddress: hotelInput, id: plan.id, createdAt: plan.createdAt };
@@ -387,6 +391,28 @@
           </div>
           <h3 class="card-title">${escHtml(opt.routeLineName)}</h3>
           <div class="small-muted">${escHtml(opt.providerName)}</div>
+
+          ${(opt.transitLegs && opt.transitLegs.length) ? `
+            <div class="line-badges-bar">
+              ${opt.transitLegs.map((leg, lIdx) => `
+                ${lIdx > 0 ? '<span class="line-arrow">→</span>' : ''}
+                <span class="line-badge ${escHtml(leg.vehicleType || 'bus')}">${escHtml(leg.lineCode)}</span>
+              `).join('')}
+            </div>
+
+            <div class="transit-legs-box">
+              <div class="small-muted" style="font-weight:700; color:var(--text-primary);">Bineceğiniz Taşıt & Hat Numaraları</div>
+              ${opt.transitLegs.map((leg, lIdx) => `
+                <div class="transit-leg-row">
+                  <span class="line-badge ${escHtml(leg.vehicleType || 'bus')}" style="font-size:11px; padding:4px 8px;">${lIdx + 1}. ${escHtml(leg.lineCode)}</span>
+                  <div style="flex:1;">
+                    <div style="font-size:12.5px; font-weight:600;">${escHtml(leg.fromStop)} → ${escHtml(leg.toStop)}</div>
+                    <div class="leg-direction">Yön Tabelası: ${escHtml(leg.direction)} ${leg.durationMin ? `• ~${leg.durationMin} dk` : ''}</div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
 
           <div class="metrics-row">
             <div class="metric-tile"><span>Süre</span><strong>${opt.estimatedMinutes} dk</strong></div>

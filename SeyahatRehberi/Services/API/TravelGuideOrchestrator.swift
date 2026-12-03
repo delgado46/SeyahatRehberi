@@ -180,6 +180,9 @@ actor TravelGuideOrchestrator {
               "luggageFriendliness": "Yüksek (geniş bagaj alanı)",
               "notes": "string",
               "boardingPoint": "Terminal 3 alt kat peron",
+              "transitLegs": [
+                {"vehicleType": "bus", "lineCode": "Otobüs 40", "fromStop": "Biniş Durağı (Peron)", "toStop": "İniş Durağı", "direction": "Ön Tabela / Yön Adı", "durationMin": 15}
+              ],
               "ticketGuide": {
                 "title": "string",
                 "category": "Havalimanı Ulaşımı",
@@ -578,23 +581,27 @@ actor TravelGuideOrchestrator {
             transportOptions: [
                 TransportOptionDTO(
                     mode: .train,
-                    providerName: "Trenitalia",
-                    routeLineName: "Leonardo Express (Direkt)",
-                    estimatedMinutes: 32,
-                    estimatedCostLocal: 14,
+                    providerName: "Trenitalia + ATAC",
+                    routeLineName: "Leonardo Express → Otobüs 40 / 64",
+                    estimatedMinutes: 42,
+                    estimatedCostLocal: 15.5,
                     currencyCode: "EUR",
-                    estimatedCostTRY: 520,
-                    transfersCount: 0,
+                    estimatedCostTRY: 590,
+                    transfersCount: 1,
                     operatingHours: "06:08 - 23:23",
                     luggageFriendliness: "Çok Yüksek (geniş valiz rafları)",
-                    notes: "Trafikten etkilenmez, 15 dakikada bir kalkar. En güvenilir ve hızlı toplu taşıma seçeneği.",
+                    notes: "Trafikten etkilenmez, 15 dakikada bir kalkar. Termini çıkışından 40 veya 64 nolu otobüsle doğrudan merkeze geçilir.",
                     boardingPoint: "Havalimanı Tren İstasyonu (Terminal 3 karşısı)",
+                    transitLegs: [
+                        TransitLeg(vehicleType: "train", lineCode: "Leonardo Express", fromStop: "Fiumicino Aeroporto (Peron 23/24)", toStop: "Roma Termini", direction: "Roma Termini (Direkt)", durationMin: 32),
+                        TransitLeg(vehicleType: "bus", lineCode: "Otobüs 40 / 64", fromStop: "Termini (Peron G/H)", toStop: "Largo Argentina / Piazza Navona", direction: "Borgo Sant'Angelo / San Pietro yönü", durationMin: 10)
+                    ],
                     ticketGuide: trainTicket
                 ),
                 TransportOptionDTO(
                     mode: .airportShuttle,
                     providerName: "Terravision / SIT Bus",
-                    routeLineName: "FCO -> Roma Termini Ekspres",
+                    routeLineName: "Terravision (Peron 14) + Otobüs 64 / 70",
                     estimatedMinutes: 55,
                     estimatedCostLocal: 6,
                     currencyCode: "EUR",
@@ -604,21 +611,30 @@ actor TravelGuideOrchestrator {
                     luggageFriendliness: "Yüksek (bagaj alt bölmede taşınır)",
                     notes: "En ekonomik doğrudan seçenek. Online bilet alımı gişeden daha ucuzdur.",
                     boardingPoint: "Terminal 3 Dış Hatlar Çıkışı, Peron 14",
+                    transitLegs: [
+                        TransitLeg(vehicleType: "bus", lineCode: "Terravision #14", fromStop: "FCO Terminal 3 — Peron 14", toStop: "Roma Termini (Via Giolitti 38)", direction: "Roma Termini Express", durationMin: 55),
+                        TransitLeg(vehicleType: "bus", lineCode: "Otobüs 64 / 70", fromStop: "Termini Otobüs Meydanı", toStop: "Piazza Navona / Argentina", direction: "San Pietro / Clodio yönü", durationMin: 12)
+                    ],
                     ticketGuide: busTicket
                 ),
                 TransportOptionDTO(
                     mode: .metro,
-                    providerName: "Trenitalia FL1 + Metro B",
-                    routeLineName: "Bölgesel Tren FL1 -> Ostiense -> Metro B",
-                    estimatedMinutes: 52,
+                    providerName: "Trenitalia FL1 + Metro B / Tramvay 8",
+                    routeLineName: "Tren FL1 → Metro B (Mavi) / Tramvay 8",
+                    estimatedMinutes: 50,
                     estimatedCostLocal: 9.5,
                     currencyCode: "EUR",
-                    estimatedCostTRY: 350,
+                    estimatedCostTRY: 360,
                     transfersCount: 1,
                     operatingHours: "05:57 - 23:27",
                     luggageFriendliness: "Orta (aktarma yürüyüşü var)",
-                    notes: "Trastevere veya güney semtlerde kalıyorsanız Termini'ye gitmeden doğrudan ulaşım sağlar.",
+                    notes: "Trastevere veya Kolezyum civarında kalıyorsanız Termini'ye uğramadan doğrudan ulaşım sağlar.",
                     boardingPoint: "Havalimanı Tren İstasyonu, FL1 Peronu",
+                    transitLegs: [
+                        TransitLeg(vehicleType: "train", lineCode: "Tren FL1", fromStop: "Fiumicino Aeroporto", toStop: "Roma Trastevere / Ostiense", direction: "Orte / Fara Sabina yönü", durationMin: 27),
+                        TransitLeg(vehicleType: "tram", lineCode: "Tramvay 8", fromStop: "Stazione Trastevere", toStop: "Largo Argentina / Piazza Venezia", direction: "Piazza Venezia yönü", durationMin: 15),
+                        TransitLeg(vehicleType: "metro", lineCode: "Metro B (Mavi)", fromStop: "Piramide (Ostiense)", toStop: "Colosseo / Cavour", direction: "Rebibbia / Jonio yönü", durationMin: 8)
+                    ],
                     ticketGuide: trainTicket
                 ),
                 TransportOptionDTO(
@@ -634,6 +650,9 @@ actor TravelGuideOrchestrator {
                     luggageFriendliness: "Çok Yüksek (kapıya kadar)",
                     notes: "Şehir merkezi sur içi için resmi sabit 55 € tarife geçerlidir. 4 yolcuya kadar bagaj dahildir.",
                     boardingPoint: "Terminal 1 ve Terminal 3 Resmi Taksi Durağı",
+                    transitLegs: [
+                        TransitLeg(vehicleType: "taxi", lineCode: "Resmi Beyaz Taksi", fromStop: "Terminal 1 / 3 TAXI Durağı", toStop: "Konaklama Kapısı", direction: "Sabit 55 € Merkez Tarifesi", durationMin: 40)
+                    ],
                     ticketGuide: taxiTicket
                 ),
                 TransportOptionDTO(
@@ -649,6 +668,9 @@ actor TravelGuideOrchestrator {
                     luggageFriendliness: "Çok Yüksek",
                     notes: "İtalya'da Uber yalnızca Uber Black veya lisanslı taksi olarak çalışır. Ücret uygulama üzerinden şeffaf görünür.",
                     boardingPoint: "Terminal 3 NCC / Pick-up Alanı",
+                    transitLegs: [
+                        TransitLeg(vehicleType: "taxi", lineCode: "Uber / FreeNow", fromStop: "Terminal 3 NCC Pick-up", toStop: "Konaklama Kapısı", direction: "Uygulama İçi Sabit Fiyat", durationMin: 38)
+                    ],
                     ticketGuide: taxiTicket
                 )
             ],

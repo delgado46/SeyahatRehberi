@@ -169,6 +169,20 @@ struct ArrivalPlanDTO: Codable, Sendable {
     let touristPasses: [TouristPassRecommendation]
 }
 
+struct TransitLeg: Codable, Hashable, Identifiable, Sendable {
+    var id: UUID = UUID()
+    let vehicleType: String // "bus", "metro", "train", "tram", "taxi"
+    let lineCode: String    // Örn: "Otobüs 40", "Metro B", "RER B", "FEX"
+    let fromStop: String
+    let toStop: String
+    let direction: String
+    let durationMin: Int
+
+    enum CodingKeys: String, CodingKey {
+        case vehicleType, lineCode, fromStop, toStop, direction, durationMin
+    }
+}
+
 struct TransportOptionDTO: Codable, Sendable {
     let mode: TransportMode
     let providerName: String
@@ -182,6 +196,7 @@ struct TransportOptionDTO: Codable, Sendable {
     let luggageFriendliness: String
     let notes: String
     let boardingPoint: String
+    let transitLegs: [TransitLeg]?
     let ticketGuide: TicketGuideDTO
 }
 
