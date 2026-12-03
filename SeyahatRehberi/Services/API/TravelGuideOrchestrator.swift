@@ -461,6 +461,166 @@ actor TravelGuideOrchestrator {
     }
 
     private func demoArrivalPlan(airport: String, destination: String) -> ArrivalPlanDTO {
+        let lower = airport.lowercased(with: Locale(identifier: "tr_TR"))
+        let isRoma = airport.isEmpty || lower.contains("roma") || lower.contains("fco") || lower.contains("fiumicino") || lower.contains("italya")
+
+        if !isRoma {
+            let cleanedAirport = airport
+                .components(separatedBy: "|").first?
+                .components(separatedBy: "→").last?
+                .trimmingCharacters(in: .whitespacesAndNewlines) ?? airport
+            let parts = cleanedAirport.components(separatedBy: ",").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            let primaryLabel = parts.first ?? cleanedAirport
+            let parsedCountry = parts.count > 1 ? parts.last ?? "" : ""
+            let parsedCity = primaryLabel.components(separatedBy: "(").first?
+                .replacingOccurrences(of: "Uluslararası", with: "")
+                .replacingOccurrences(of: "Havalimanı", with: "")
+                .trimmingCharacters(in: .whitespacesAndNewlines) ?? primaryLabel
+            let city = parsedCity.isEmpty ? primaryLabel : parsedCity
+            let targetDest = destination.isEmpty ? "\(city) Merkez" : destination
+
+            let currency: String
+            let rate: Double
+            if lower.contains("londra") || lower.contains("lhr") || lower.contains("birleşik krallık") || lower.contains("ingiltere") {
+                currency = "GBP"; rate = 46
+            } else if lower.contains("tokyo") || lower.contains("hnd") || lower.contains("nrt") || lower.contains("japonya") {
+                currency = "JPY"; rate = 0.23
+            } else if lower.contains("dubai") || lower.contains("dxb") || lower.contains("bae") {
+                currency = "AED"; rate = 9.6
+            } else if lower.contains("new york") || lower.contains("jfk") || lower.contains("abd") {
+                currency = "USD"; rate = 35.5
+            } else if lower.contains("zürih") || lower.contains("zrh") || lower.contains("isviçre") {
+                currency = "CHF"; rate = 41
+            } else if lower.contains("prag") || lower.contains("prg") || lower.contains("çekya") {
+                currency = "CZK"; rate = 1.5
+            } else {
+                currency = "EUR"; rate = 38
+            }
+
+            let trainLocal = max(1.0, (280.0 / rate).rounded())
+            let busLocal = max(1.0, (140.0 / rate).rounded())
+            let taxiLocal = max(1.0, (1650.0 / rate).rounded())
+
+            let railTicket = TicketGuideDTO(
+                title: "\(city) Havalimanı Raylı / Ekspres Bileti",
+                category: "Havalimanı Ulaşımı",
+                city: city,
+                priceSummary: "~\(Int(trainLocal)) \(currency) (~\(Int(trainLocal * rate)) ₺)",
+                channels: [
+                    TicketPurchaseChannel(type: .ticketMachine, name: "\(city) Havalimanı Bilet Otomatları", instructions: "İngilizce menüden '\(city) Center / Airport Ticket' seçip temassız kartla satın alın.", urlString: nil),
+                    TicketPurchaseChannel(type: .contactlessCard, name: "Temassız Kart / Apple Pay", instructions: "Turnikelerde veya bilet otomatlarında Apple Pay ile hızlı ödeme yapabilirsiniz.", urlString: nil)
+                ],
+                touristPasses: [],
+                validationRules: "Kağıt bilet alırsanız biniş öncesi perondaki cihazda mutlaka onaylatın.",
+                insiderTips: ["\(city) şehir merkezine trafikten etkilenmeden en hızlı ulaşım yöntemidir."]
+            )
+            let busTicket = TicketGuideDTO(
+                title: "\(city) Havalimanı Otobüsü",
+                category: "Havalimanı Ulaşımı",
+                city: city,
+                priceSummary: "~\(Int(busLocal)) \(currency) (~\(Int(busLocal * rate)) ₺)",
+                channels: [
+                    TicketPurchaseChannel(type: .contactlessCard, name: "Otobüs İçi / Durak Otomatı", instructions: "Geliş çıkışındaki otobüs peronlarından kartla bilet alabilirsiniz.", urlString: nil)
+                ],
+                touristPasses: [],
+                validationRules: "Binişte kartınızı veya QR biletinizi okutun.",
+                insiderTips: ["En ekonomik doğrudan ulaşım seçeneğidir."]
+            )
+            let taxiTicket = TicketGuideDTO(
+                title: "\(city) Resmi Havalimanı Taksisi / Uber",
+                category: "Havalimanı Ulaşımı",
+                city: city,
+                priceSummary: "~\(Int(taxiLocal)) \(currency) (~\(Int(taxiLocal * rate)) ₺)",
+                channels: [
+                    TicketPurchaseChannel(type: .physicalDesk, name: "Resmi TAXI Durağı", instructions: "Yalnızca terminal dışındaki resmi TAXI sırasından binin.", urlString: nil),
+                    TicketPurchaseChannel(type: .mobileApp, name: "Uber / Bolt / Yerel Uygulama", instructions: "Sabit fiyatı uygulama içinde önceden görerek araç çağırın.", urlString: nil)
+                ],
+                touristPasses: [],
+                validationRules: "Terminal içindeki yetkisiz teklifleri reddedin.",
+                insiderTips: ["3-4 kişi veya valizli yolculukta doğrudan kapıya konforludur."]
+            )
+
+            return ArrivalPlanDTO(
+                airportName: primaryLabel,
+                airportCode: "INT",
+                city: city,
+                country: parsedCountry.isEmpty ? city : parsedCountry,
+                destinationAddress: targetDest,
+                currencyCode: currency,
+                summary: "\(primaryLabel) inişinde pasaport ve bagaj sonrası ortalama 30-45 dakikada \(city) merkezine ulaşabilirsiniz. Trafiksiz ulaşım için havalimanı treni/metrosu, en ekonomik seçenek için belediye havalimanı otobüsü önerilir.",
+                arrivalSteps: [
+                    ArrivalStep(stepNumber: 1, title: "Pasaport Kontrolü", detail: "'Arrivals / Passport Control' tabelalarını izleyin. \(city) konaklama rezervasyonunuz ve dönüş biletiniz telefonunuzda hazır olsun.", estimatedMinutes: 25, tip: "Belgelerin çevrimdışı kopyasını saklayın."),
+                    ArrivalStep(stepNumber: 2, title: "Bagaj Teslimi ve Gümrük", detail: "Uçuş numaranıza göre bant ekranını kontrol edip yeşil hattan (Nothing to Declare) çıkın.", estimatedMinutes: 15, tip: "Havalimanı döviz büroları yerine banka ATM'si veya kart kullanın (\(currency))."),
+                    ArrivalStep(stepNumber: 3, title: "\(city) Ulaşım Peronuna Geçiş", detail: "Terminal çıkışından 'Trains / Metro', 'Bus' veya resmi 'TAXI' tabelalarını takip ederek \(targetDest) yönüne hareket edin.", estimatedMinutes: 10, tip: "Konaklama adresinin yerel yazılışını şoföre göstermeye hazır tutun.")
+                ],
+                transportOptions: [
+                    TransportOptionDTO(
+                        mode: .train,
+                        providerName: "\(city) Havalimanı Raylı Hattı",
+                        routeLineName: "\(city) Airport Express Tren / Metro",
+                        estimatedMinutes: 30,
+                        estimatedCostLocal: trainLocal,
+                        currencyCode: currency,
+                        estimatedCostTRY: (trainLocal * rate).rounded(),
+                        transfersCount: 0,
+                        operatingHours: "05:00 - 00:00",
+                        luggageFriendliness: "Çok Yüksek",
+                        notes: "Trafikten etkilenmeden \(city) ana merkez istasyonuna ulaşır.",
+                        boardingPoint: "\(primaryLabel) Tren / Metro İstasyonu",
+                        transitLegs: [
+                            TransitLeg(vehicleType: "train", lineCode: "\(city) Airport Rail", fromStop: primaryLabel, toStop: "\(city) Merkez İstasyon", direction: "\(city) City Center", durationMin: 26)
+                        ],
+                        ticketGuide: railTicket
+                    ),
+                    TransportOptionDTO(
+                        mode: .bus,
+                        providerName: "\(city) Belediye Havalimanı Otobüsü",
+                        routeLineName: "\(city) Airport Express Bus",
+                        estimatedMinutes: 45,
+                        estimatedCostLocal: busLocal,
+                        currencyCode: currency,
+                        estimatedCostTRY: (busLocal * rate).rounded(),
+                        transfersCount: 0,
+                        operatingHours: "05:00 - 00:30",
+                        luggageFriendliness: "Yüksek",
+                        notes: "\(city) şehir merkezine en ekonomik toplu taşıma hattıdır.",
+                        boardingPoint: "\(primaryLabel) Geliş Otobüs Peronları",
+                        transitLegs: [
+                            TransitLeg(vehicleType: "bus", lineCode: "\(city) Airport Bus", fromStop: "\(primaryLabel) Otobüs Durağı", toStop: "\(city) Merkez", direction: "\(city) Center", durationMin: 45)
+                        ],
+                        ticketGuide: busTicket
+                    ),
+                    TransportOptionDTO(
+                        mode: .taxi,
+                        providerName: "\(city) Resmi Taksi / Uber",
+                        routeLineName: "Kapıdan Kapıya Direkt Transfer",
+                        estimatedMinutes: 30,
+                        estimatedCostLocal: taxiLocal,
+                        currencyCode: currency,
+                        estimatedCostTRY: (taxiLocal * rate).rounded(),
+                        transfersCount: 0,
+                        operatingHours: "7/24",
+                        luggageFriendliness: "Çok Yüksek",
+                        notes: "Doğrudan \(targetDest) kapısına en konforlu seçenek.",
+                        boardingPoint: "\(primaryLabel) Resmi TAXI Durağı",
+                        transitLegs: [
+                            TransitLeg(vehicleType: "taxi", lineCode: "Resmi Taksi / Uber", fromStop: "\(primaryLabel) TAXI", toStop: targetDest, direction: "Direkt Transfer", durationMin: 30)
+                        ],
+                        ticketGuide: taxiTicket
+                    )
+                ],
+                touristPasses: [
+                    TouristPassRecommendation(
+                        name: "\(city) 24 / 72 Saatlik Şehir Ulaşım Kartı",
+                        durationText: "24 / 72 Saat",
+                        priceText: "~\(Int(max(1.0, (520.0 / rate).rounded()))) \(currency)",
+                        savingsNote: "\(city) şehir içi metro, tramvay ve otobüslerde sınırsız biniş sağlar.",
+                        whereToBuy: "\(primaryLabel) toplu taşıma otomatları"
+                    )
+                ]
+            )
+        }
+
         let targetAirport = airport.isEmpty ? "Roma Fiumicino Havalimanı (FCO)" : airport
         let targetDest = destination.isEmpty ? "Termini / Piazza Navona, Roma" : destination
 
@@ -688,6 +848,38 @@ actor TravelGuideOrchestrator {
 
     private func demoTravelRoute(city: String, dayNumber: Int) -> TravelRouteDTO {
         let displayCity = city.isEmpty ? "Roma" : city
+        let lowerCity = displayCity.lowercased(with: Locale(identifier: "tr_TR"))
+        if !lowerCity.contains("roma") && !lowerCity.contains("rome") {
+            let coords: (Double, Double)
+            if lowerCity.contains("paris") { coords = (48.8566, 2.3522) }
+            else if lowerCity.contains("berlin") { coords = (52.5200, 13.4050) }
+            else if lowerCity.contains("londra") || lowerCity.contains("london") { coords = (51.5074, -0.1278) }
+            else if lowerCity.contains("tokyo") { coords = (35.6762, 139.6503) }
+            else if lowerCity.contains("amsterdam") { coords = (52.3676, 4.9041) }
+            else if lowerCity.contains("barselona") || lowerCity.contains("barcelona") { coords = (41.3851, 2.1734) }
+            else if lowerCity.contains("dubai") { coords = (25.2048, 55.2708) }
+            else if lowerCity.contains("viyana") { coords = (48.2082, 16.3738) }
+            else if lowerCity.contains("atina") { coords = (37.9838, 23.7275) }
+            else { coords = (48.2082, 16.3738) }
+
+            return TravelRouteDTO(
+                city: displayCity,
+                country: displayCity,
+                title: "\(displayCity) Tarihi Merkez & Keşif Rotası (\(dayNumber). Gün)",
+                dayNumber: dayNumber,
+                overview: "\(displayCity) şehir merkezinin ikonik meydanları, müzeleri ve yerel lezzet duraklarını yürüyerek keşfedeceğiniz verimli günlük plan.",
+                estimatedWalkingKm: 5.2,
+                stops: [
+                    RouteStopDTO(orderIndex: 1, name: "\(displayCity) Tarihi Meydanı", localName: "\(displayCity) Old Town", category: "Meydan", shortDescription: "\(displayCity) tarihi çekirdeği, mimari simgeler ve sabah kahvesi durakları.", visitDurationMinutes: 75, recommendedTimeSlot: "09:30 - 10:45", latitude: coords.0, longitude: coords.1, address: "\(displayCity) Merkez", transitTipFromPrevious: "Merkez metro / tramvay çıkışı", requiresTicket: false, ticketGuide: nil),
+                    RouteStopDTO(orderIndex: 2, name: "\(displayCity) Kültür Müzesi & Katedral", localName: "\(displayCity) Museum", category: "Müze", shortDescription: "Şehrin sanat ve tarih mirasını yakından tanıyacağınız ana kültür durağı.", visitDurationMinutes: 100, recommendedTimeSlot: "11:15 - 13:00", latitude: coords.0 + 0.004, longitude: coords.1 + 0.005, address: "\(displayCity) Kültür Bölgesi", transitTipFromPrevious: "8 dk yürüyüş", requiresTicket: false, ticketGuide: nil),
+                    RouteStopDTO(orderIndex: 3, name: "\(displayCity) Yerel Çarşı & Akşam Yürüyüşü", localName: "\(displayCity) Market", category: "Semt & Lezzet", shortDescription: "Yerel restoranlar, butikler ve gün batımı seyir noktası.", visitDurationMinutes: 90, recommendedTimeSlot: "15:30 - 17:00", latitude: coords.0 - 0.003, longitude: coords.1 + 0.004, address: "\(displayCity) Çarşı", transitTipFromPrevious: "10 dk yürüyüş", requiresTicket: false, ticketGuide: nil)
+                ],
+                restaurants: [
+                    RestaurantDTO(name: "\(displayCity) Geleneksel Yerel Mutfağı", nearStopName: "\(displayCity) Tarihi Meydanı", cuisineType: "Yerel Mutfak", budgetTier: .moderate, tasteTags: [.localClassic, .vegetarian], openingHours: "11:30 - 22:30", priceRangeText: "Orta Bütçe", signatureDishes: ["Günün Yerel Yemeği", "Taze Çorba", "Ev Yapımı Tatlı"], address: "\(displayCity) Merkez", latitude: coords.0 + 0.002, longitude: coords.1 + 0.002, reservationTip: "Akşam yemeği için önceden yer ayırtmanız önerilir.")
+                ]
+            )
+        }
+
         let colosseumTicket = TicketGuideDTO(
             title: "Kolezyum, Roma Forumu ve Palatino Tepesi Bileti",
             category: "Tarihi Alan & Müze",

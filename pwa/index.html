@@ -87,17 +87,31 @@
           <div id="flight-route-preview" class="flight-route-summary" style="display:none;"></div>
 
           <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px;">
-            <label class="field-label" for="country-input" style="margin:0;">İniş Yapılacak Ülke (İsteğe Bağlı)</label>
+            <label class="field-label" for="country-input" style="margin:0;">İniş Yapılacak Ülke (Seçince Tüm Bilgiler Güncellenir)</label>
             <button id="clear-country-btn" class="btn-link" type="button" style="font-size:11.5px; display:none;">Ülkeyi Temizle</button>
           </div>
           <div class="autocomplete-wrap" style="margin-top:6px;">
-            <input id="country-input" class="input" type="text" value="" placeholder="Örn: İtalya, Almanya, Japonya, Fransa..." autocomplete="off" />
+            <input id="country-input" class="input" type="text" value="" placeholder="Örn: Almanya, Fransa, Hollanda, Japonya, İngiltere, BAE, ABD..." autocomplete="off" />
             <div id="country-suggestions" class="autocomplete-list" role="listbox" aria-label="Ülke önerileri"></div>
+          </div>
+          <div class="chips-scroll" style="margin-top:6px;" id="quick-country-chips">
+            <button type="button" class="chip" data-quick-country="Almanya">Almanya</button>
+            <button type="button" class="chip" data-quick-country="Fransa">Fransa</button>
+            <button type="button" class="chip" data-quick-country="İtalya">İtalya</button>
+            <button type="button" class="chip" data-quick-country="Hollanda">Hollanda</button>
+            <button type="button" class="chip" data-quick-country="Birleşik Krallık">İngiltere</button>
+            <button type="button" class="chip" data-quick-country="İspanya">İspanya</button>
+            <button type="button" class="chip" data-quick-country="Japonya">Japonya</button>
+            <button type="button" class="chip" data-quick-country="Yunanistan">Yunanistan</button>
+            <button type="button" class="chip" data-quick-country="Avusturya">Avusturya</button>
+            <button type="button" class="chip" data-quick-country="Çekya">Çekya</button>
+            <button type="button" class="chip" data-quick-country="BAE">Dubai (BAE)</button>
+            <button type="button" class="chip" data-quick-country="ABD">ABD</button>
           </div>
 
           <label class="field-label" for="airport-input">İniş Yapılacak Havalimanı (Kod, Şehir veya Ad Yazın)</label>
           <div class="autocomplete-wrap">
-            <input id="airport-input" class="input" type="text" value="Roma Fiumicino (FCO)" placeholder="Örn: FCO, Roma, Charles de Gaulle, Münih..." autocomplete="off" />
+            <input id="airport-input" class="input" type="text" value="Roma Fiumicino (FCO)" placeholder="Örn: FCO, CDG, BER, AMS, LHR, HND, DXB, JFK..." autocomplete="off" />
             <div id="airport-suggestions" class="autocomplete-list" role="listbox" aria-label="Havalimanı önerileri"></div>
           </div>
 
@@ -108,10 +122,12 @@
           <div class="chips-scroll" style="margin-top:8px" id="quick-airport-chips">
             <button type="button" class="chip" data-code="FCO" data-airport="Roma Fiumicino (FCO)" data-dest="Piazza Navona, Roma">Roma (FCO)</button>
             <button type="button" class="chip" data-code="CDG" data-airport="Paris Charles de Gaulle (CDG)" data-dest="Le Marais, Paris">Paris (CDG)</button>
-            <button type="button" class="chip" data-code="HND" data-airport="Tokyo Haneda (HND)" data-dest="Shinjuku, Tokyo">Tokyo (HND)</button>
-            <button type="button" class="chip" data-code="LHR" data-airport="Londra Heathrow (LHR)" data-dest="Soho, Londra">Londra (LHR)</button>
-            <button type="button" class="chip" data-code="BCN" data-airport="Barselona El Prat (BCN)" data-dest="Eixample, Barselona">Barselona (BCN)</button>
             <button type="button" class="chip" data-code="BER" data-airport="Berlin Brandenburg (BER)" data-dest="Alexanderplatz, Berlin">Berlin (BER)</button>
+            <button type="button" class="chip" data-code="AMS" data-airport="Amsterdam Schiphol (AMS)" data-dest="Dam Meydanı, Amsterdam">Amsterdam (AMS)</button>
+            <button type="button" class="chip" data-code="LHR" data-airport="Londra Heathrow (LHR)" data-dest="Soho, Londra">Londra (LHR)</button>
+            <button type="button" class="chip" data-code="HND" data-airport="Tokyo Haneda (HND)" data-dest="Shinjuku, Tokyo">Tokyo (HND)</button>
+            <button type="button" class="chip" data-code="BCN" data-airport="Barselona El Prat (BCN)" data-dest="Eixample, Barselona">Barselona (BCN)</button>
+            <button type="button" class="chip" data-code="DXB" data-airport="Dubai Uluslararası (DXB)" data-dest="Downtown, Dubai">Dubai (DXB)</button>
           </div>
 
           <label class="field-label" for="hotel-input">Otel veya Konaklama Adresi</label>

@@ -126,6 +126,15 @@ final class ArrivalViewModel: NSObject {
         countrySuggestions = Self.builtInCountries.filter { country in
             Self.normalizeTR(country).contains(normalized)
         }
+        if let exact = Self.builtInCountries.first(where: { Self.normalizeTR($0) == normalized }) {
+            let countryAirports = Self.builtInAirports.filter { Self.normalizeTR($0.country) == normalized }
+            if let primary = countryAirports.first, detectedAirport?.country != exact {
+                detectedAirport = primary
+                airportQuery = primary.displayLabel
+                destinationAddress = "\(primary.city) Merkez"
+                Task { await searchRecommendedHotels() }
+            }
+        }
     }
 
     func selectCountry(_ country: String) {
@@ -133,11 +142,21 @@ final class ArrivalViewModel: NSObject {
         countrySuggestions = []
         let normCountry = Self.normalizeTR(country)
         let countryAirports = Self.builtInAirports.filter { Self.normalizeTR($0.country).contains(normCountry) }
-        if !countryAirports.isEmpty {
-            airportQuery = ""
-            detectedAirport = countryAirports.first
-            airportSuggestions = Array(countryAirports.prefix(6))
+        if let primary = countryAirports.first {
+            detectedAirport = primary
+            airportQuery = primary.displayLabel
+            destinationAddress = "\(primary.city) Merkez"
+            airportSuggestions = countryAirports.count > 1 ? Array(countryAirports.prefix(6)) : []
+        } else {
+            detectedAirport = nil
+            airportQuery = "\(country) Uluslararası Havalimanı"
+            destinationAddress = "\(country) Merkez"
+            airportSuggestions = []
         }
+        if let guide = currentGuide, Self.normalizeTR(guide.country) != normCountry {
+            currentGuide = nil
+        }
+        Task { await searchRecommendedHotels() }
     }
 
     func clearCountry() {
@@ -202,13 +221,23 @@ final class ArrivalViewModel: NSObject {
     }
 
     func selectAirport(_ airport: AirportSuggestion) {
+        let cityChanged = detectedAirport?.city != airport.city
         detectedAirport = airport
         airportQuery = airport.displayLabel
         if !airport.country.isEmpty {
             countryQuery = airport.country
             countrySuggestions = []
         }
+        if cityChanged || destinationAddress.isEmpty || destinationAddress.contains("Roma") {
+            destinationAddress = "\(airport.city) Merkez"
+        }
         airportSuggestions = []
+        if cityChanged {
+            if let guide = currentGuide, guide.city != airport.city {
+                currentGuide = nil
+            }
+            Task { await searchRecommendedHotels() }
+        }
     }
 
     func updateAddressQuery(_ query: String) {

@@ -226,32 +226,249 @@
       .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   }
 
+  function getCountryMeta(country, city = '') {
+    const map = window.COUNTRY_CURRENCY_MAP || {};
+    const nc = normalizeTR(country);
+    const nCity = normalizeTR(city);
+    if (nc && map[nc]) return map[nc];
+    for (const [k, v] of Object.entries(map)) {
+      if (nc && (nc.includes(k) || k.includes(nc))) return v;
+      if (nCity && normalizeTR(v.defaultCity) === nCity) return v;
+    }
+    return {
+      code: 'EUR',
+      symbol: '€',
+      tryRate: 38,
+      defaultCity: city || country || 'Merkez',
+      coords: [48.2082, 16.3738],
+      transitApp: 'Google Maps / Uber / Yerel Ulaşım Uygulaması',
+      emergency: '112',
+      plug: 'Tip C/F (230V)'
+    };
+  }
+
+  function buildDynamicArrivalTemplate(airportName, airportCode, city, country, destinationAddress) {
+    const meta = getCountryMeta(country, city);
+    const curr = meta.code;
+    const rate = meta.tryRate || 38;
+    const displayCity = city || meta.defaultCity || country || 'Şehir Merkezi';
+    const displayCountry = country || '';
+    const displayAirport = airportName || `${displayCity} Uluslararası Havalimanı`;
+    const displayCode = airportCode || 'INT';
+    const trainCost = Math.max(1, Math.round(280 / rate));
+    const busCost = Math.max(1, Math.round(140 / rate));
+    const shuttleCost = Math.max(1, Math.round(360 / rate));
+    const taxiCost = Math.max(1, Math.round(1650 / rate));
+
+    return {
+      airportName: displayAirport,
+      airportCode: displayCode,
+      city: displayCity,
+      country: displayCountry,
+      destinationAddress: destinationAddress || `${displayCity} Merkez`,
+      currencyCode: curr,
+      summary: `${displayAirport} (${displayCode}) varışında pasaport ve bagaj sonrası ortalama 30-45 dakikada ${displayCity} şehir merkezine hareket edebilirsiniz. Trafiksiz ulaşım için havalimanı raylı hattı, en ekonomik ulaşım için belediye havalimanı otobüsü, valizlerle kapıya kadar konfor için resmi havalimanı taksisi veya ${meta.transitApp} önerilir.`,
+      steps: [
+        { stepNumber: 1, title: `${displayCountry ? displayCountry + ' ' : ''}Pasaport ve Giriş Kontrolü`, detail: `İniş sonrası 'Arrivals / Passport Control' tabelalarını izleyin. ${displayCity} konaklama rezervasyonunuz ve dönüş biletiniz telefonunuzda çevrimdışı hazır olsun.`, estimatedMinutes: 25, tip: `Acil durum numarası: ${meta.emergency}. Priz tipi: ${meta.plug}.` },
+        { stepNumber: 2, title: 'Bagaj Teslimi ve Gümrük', detail: `Ekranlardan uçuş kodunuza ait bagaj bandını kontrol edin. Beyan edilecek eşyanız yoksa yeşil hattan (Nothing to Declare) çıkın.`, estimatedMinutes: 15, tip: `Havalimanı döviz bürolarında komisyon yüksektir; mümkünse doğrudan temassız kart / Apple Pay veya banka ATM'sini (yerel para: ${curr}) kullanın.` },
+        { stepNumber: 3, title: `eSIM / Wi-Fi ve ${displayCity} Ulaşım Uygulaması`, detail: `Ücretsiz havalimanı Wi-Fi ağına bağlanın veya eSIM'inizi aktif edin. ${displayCity} içi hat ve biletler için ${meta.transitApp} çok işinize yarar.`, estimatedMinutes: 5, tip: `Konaklama adresinin (${destinationAddress || displayCity + ' Merkez'}) yerel yazılışını çevrimdışı saklayın.` },
+        { stepNumber: 4, title: `${displayCity} Şehir Merkezine Biniş`, detail: `Terminal geliş çıkışındaki 'Trains / Metro', 'Bus / Shuttle' veya resmi 'TAXI' tabelalarını takip ederek seçtiğiniz araca binin.`, estimatedMinutes: 10, tip: 'Terminal içinde korsan taksi teklif eden kişilere itibar etmeyin.' }
+      ],
+      touristPasses: [
+        {
+          name: `${displayCity} 24 / 72 Saatlik Şehir Ulaşım Kartı`,
+          durationText: '24 / 72 Saat',
+          priceText: `~${Math.max(1, Math.round(520 / rate))} ${curr}`,
+          savingsNote: `${displayCity} şehir içi metro, tramvay ve belediye otobüslerinde sınırsız biniş sağlar.`,
+          whereToBuy: `${displayAirport} toplu taşıma otomatları veya ${meta.transitApp}`
+        }
+      ],
+      transportOptions: [
+        {
+          mode: 'Tren',
+          providerName: `${displayCity} Havalimanı Raylı / Ekspres Hattı`,
+          routeLineName: `${displayCode} Havalimanı Treni / Metro → ${displayCity} Merkez`,
+          estimatedMinutes: 30,
+          estimatedCostLocal: trainCost,
+          currencyCode: curr,
+          estimatedCostTRY: Math.round(trainCost * rate),
+          transfersCount: 0,
+          operatingHours: '05:00 - 00:00',
+          luggageFriendliness: 'Çok Yüksek',
+          boardingPoint: `${displayAirport} Tren / Metro İstasyonu (Alt Kat / Bağlantı Köprüsü)`,
+          notes: `Trafikten etkilenmeden ${displayCity} ana merkez garına en hızlı ve güvenilir ulaşım yöntemidir.`,
+          transitLegs: [
+            { vehicleType: 'train', lineCode: `${displayCode} Airport Rail / Express`, fromStop: `${displayAirport} İstasyonu`, toStop: `${displayCity} Ana Gar / Merkez`, direction: `${displayCity} City Center yönü`, durationMin: 26 }
+          ],
+          ticketGuide: {
+            title: `${displayCity} Havalimanı Tren / Metro Bileti`,
+            category: 'Havalimanı Ulaşımı',
+            city: displayCity,
+            priceSummary: `~${trainCost} ${curr} (~${Math.round(trainCost * rate)} ₺)`,
+            channels: [
+              { type: 'Bilet Otomatı', name: `${displayAirport} Bilet Otomatları`, instructions: `İngilizce menüden '${displayCity} Center / Airport Ticket' seçip temassız kartla alabilirsiniz.` },
+              { type: 'Resmi Mobil Uygulama', name: meta.transitApp, instructions: 'Gişe sırası beklemeden dijital QR bilet veya temassız geçiş kullanın.' }
+            ],
+            touristPasses: [],
+            validationRules: 'Kağıt bilet aldıysanız biniş öncesi perondaki cihazda mutlaka onaylatın.',
+            insiderTips: [`${displayCity} merkez garından otelinize kısa bir metro/otobüs veya yürüyüşle geçebilirsiniz.`]
+          }
+        },
+        {
+          mode: 'Otobüs',
+          providerName: `${displayCity} Belediye Havalimanı Otobüsü`,
+          routeLineName: `${displayCode} Airport Express Otobüsü → ${displayCity} Merkez`,
+          estimatedMinutes: 45,
+          estimatedCostLocal: busCost,
+          currencyCode: curr,
+          estimatedCostTRY: Math.round(busCost * rate),
+          transfersCount: 0,
+          operatingHours: '05:00 - 00:30 (Gece hatları mevcuttur)',
+          luggageFriendliness: 'Orta - Yüksek',
+          boardingPoint: `${displayAirport} Geliş Çıkışı Belediye Otobüs Peronları`,
+          notes: `${displayCity} şehir merkezine en ekonomik toplu taşıma seçeneğidir.`,
+          transitLegs: [
+            { vehicleType: 'bus', lineCode: `${displayCity} Airport Bus`, fromStop: `${displayAirport} Geliş Otobüs Durağı`, toStop: `${displayCity} Merkez Meydanı / Ana İstasyon`, direction: `${displayCity} Center / Main Station`, durationMin: 45 }
+          ],
+          ticketGuide: {
+            title: `${displayCity} Belediye Havalimanı Otobüsü`,
+            category: 'Havalimanı Ulaşımı',
+            city: displayCity,
+            priceSummary: `~${busCost} ${curr} (~${Math.round(busCost * rate)} ₺)`,
+            channels: [
+              { type: 'Temassız Kart / Apple Pay', name: 'Otobüs İçi / Durak Otomatı', instructions: 'Durak otomatından veya otobüs içi kart okuyucusundan kolayca ödeyebilirsiniz.' }
+            ],
+            touristPasses: [],
+            validationRules: 'Binişte kartınızı veya QR biletinizi okutun.',
+            insiderTips: ['Yoğun trafik saatlerinde (08:00-09:30 / 17:00-19:00) raylı sistem daha hızlıdır.']
+          }
+        },
+        {
+          mode: 'Havalimanı Servisi',
+          providerName: `${displayCity} Direkt Havalimanı Servisi (Shuttle)`,
+          routeLineName: `${displayCode} Direkt Ekspres Servis`,
+          estimatedMinutes: 40,
+          estimatedCostLocal: shuttleCost,
+          currencyCode: curr,
+          estimatedCostTRY: Math.round(shuttleCost * rate),
+          transfersCount: 0,
+          operatingHours: '05:30 - 00:00',
+          luggageFriendliness: 'Çok Yüksek (alt bagaj bölmesi)',
+          boardingPoint: `${displayAirport} Terminal Çıkışı Shuttle Peronları`,
+          notes: `Büyük valizlerle aktarmasız ${displayCity} merkez noktalarına ulaşım sağlar.`,
+          transitLegs: [
+            { vehicleType: 'bus', lineCode: `${displayCode} Express Shuttle`, fromStop: `${displayAirport} Shuttle Peronu`, toStop: `${displayCity} Merkez Durakları`, direction: `${displayCity} City Center (Direkt)`, durationMin: 40 }
+          ],
+          ticketGuide: {
+            title: `${displayCity} Direkt Havalimanı Servisi`,
+            category: 'Havalimanı Ulaşımı',
+            city: displayCity,
+            priceSummary: `~${shuttleCost} ${curr} (~${Math.round(shuttleCost * rate)} ₺)`,
+            channels: [{ type: 'Fiziksel Gişe', name: 'Terminal Geliş Shuttle Gişesi', instructions: 'Kartla tek yön veya indirimli gidiş-dönüş alınabilir.' }],
+            touristPasses: [],
+            validationRules: 'Binişte bileti görevliye gösterin.',
+            insiderTips: ['Merdiven/aktarma uğraşı olmadan valizle rahattır.']
+          }
+        },
+        {
+          mode: 'Taksi',
+          providerName: `${displayCity} Resmi Havalimanı Taksisi / Uber`,
+          routeLineName: 'Kapıdan Kapıya Direkt Transfer',
+          estimatedMinutes: 30,
+          estimatedCostLocal: taxiCost,
+          currencyCode: curr,
+          estimatedCostTRY: Math.round(taxiCost * rate),
+          transfersCount: 0,
+          operatingHours: '7/24',
+          luggageFriendliness: 'Çok Yüksek (kapıya kadar)',
+          boardingPoint: `${displayAirport} Resmi TAXI Durağı / Pick-up`,
+          notes: `3-4 kişi veya gece geç saatlerde doğrudan ${destinationAddress || displayCity + ' otel'} kapısına en konforlu seçenektir.`,
+          transitLegs: [
+            { vehicleType: 'taxi', lineCode: 'Resmi Taksi / Uber', fromStop: `${displayAirport} Resmi Taksi Durağı`, toStop: destinationAddress || `${displayCity} Konaklama Kapısı`, direction: 'Direkt Kapıdan Kapıya', durationMin: 30 }
+          ],
+          ticketGuide: {
+            title: `${displayCity} Resmi Taksi & Araç Çağırma`,
+            category: 'Havalimanı Ulaşımı',
+            city: displayCity,
+            priceSummary: `~${taxiCost} ${curr} (~${Math.round(taxiCost * rate)} ₺)`,
+            channels: [
+              { type: 'Resmi Mobil Uygulama', name: 'Uber / Bolt / Yerel Resmi Taksi', instructions: 'Sabit fiyatı uygulama içinde önceden görerek güvenle çağırabilirsiniz.' },
+              { type: 'Fiziksel Gişe', name: 'Terminal Resmi TAXI Sırası', instructions: 'Yalnızca resmi tabelalı duraktan taksiye binin ve kartla ödeme teyidi alın.' }
+            ],
+            touristPasses: [],
+            validationRules: 'Terminal içindeki yetkisiz teklifleri kesinlikle reddedin.',
+            insiderTips: [`Gideceğiniz adresin (${destinationAddress || displayCity + ' Merkez'}) harita konumunu şoföre gösterin.`]
+          }
+        }
+      ]
+    };
+  }
+
   function findArrivalTemplate(airportText, hotelText, countryText = '') {
-    const q = normalizeTR(airportText + ' ' + hotelText + ' ' + countryText);
     const detected = state.detectedAirport;
     const arrivals = window.TRAVEL_DB.arrivals;
+    // DİKKAT: Eşleştirmede eski/alakasız hotelText KULLANILMAZ — sadece iniş havalimanı ve ülke esas alınır!
+    const apNorm = normalizeTR((detected ? `${detected.code} ${detected.city} ${detected.name}` : '') + ' ' + airportText);
+    const cNorm = normalizeTR(countryText || detected?.country || '');
 
-    let selected = null;
-    if (q.includes('paris') || q.includes('cdg') || q.includes('ory')) selected = structuredClone(arrivals.paris);
-    else if (q.includes('tokyo') || q.includes('haneda') || q.includes('narita') || q.includes('hnd') || q.includes('nrt')) selected = structuredClone(arrivals.tokyo);
-    else if (q.includes('londra') || q.includes('london') || q.includes('lhr') || q.includes('lgw') || q.includes('stn')) selected = structuredClone(arrivals.londra);
-    else if (q.includes('barselona') || q.includes('barcelona') || q.includes('bcn')) selected = structuredClone(arrivals.barselona);
-    else if (q.includes('berlin') || q.includes('ber')) selected = structuredClone(arrivals.berlin);
+    const matchCity = (keys, arrivalKey) => {
+      if (!arrivals[arrivalKey]) return null;
+      if (keys.some((k) => apNorm.includes(k))) return structuredClone(arrivals[arrivalKey]);
+      return null;
+    };
+
+    let selected =
+      matchCity(['fco', 'cia', 'roma', 'rome', 'fiumicino', 'ciampino'], 'roma') ||
+      matchCity(['cdg', 'ory', 'paris', 'charles de gaulle', 'orly'], 'paris') ||
+      matchCity(['hnd', 'nrt', 'tokyo', 'haneda', 'narita'], 'tokyo') ||
+      matchCity(['lhr', 'lgw', 'stn', 'ltn', 'londra', 'london', 'heathrow', 'gatwick', 'stansted'], 'londra') ||
+      matchCity(['bcn', 'barselona', 'barcelona', 'el prat'], 'barselona') ||
+      matchCity(['ber', 'berlin', 'brandenburg'], 'berlin') ||
+      matchCity(['ams', 'amsterdam', 'schiphol'], 'amsterdam') ||
+      matchCity(['vie', 'viyana', 'vienna', 'schwechat'], 'viyana') ||
+      matchCity(['ath', 'atina', 'athens', 'venizelos'], 'atina') ||
+      matchCity(['prg', 'prag', 'prague', 'vaclav havel'], 'prag') ||
+      matchCity(['dxb', 'dubai'], 'dubai') ||
+      matchCity(['jfk', 'ewr', 'new york', 'newark', 'kennedy'], 'newyork') ||
+      matchCity(['zrh', 'zurih', 'zurich'], 'zurih') ||
+      matchCity(['bud', 'budapeste', 'budapest'], 'budapeste');
+
+    // Eğer havalimanı boş bırakılıp sadece ülke yazıldıysa o ülkenin başkent/ana rehberini kullan
+    if (!selected && !airportText.trim() && cNorm) {
+      if (cNorm.includes('italya')) selected = structuredClone(arrivals.roma);
+      else if (cNorm.includes('fransa')) selected = structuredClone(arrivals.paris);
+      else if (cNorm.includes('japonya')) selected = structuredClone(arrivals.tokyo);
+      else if (cNorm.includes('birlesik krallik') || cNorm.includes('ingiltere')) selected = structuredClone(arrivals.londra);
+      else if (cNorm.includes('ispanya')) selected = structuredClone(arrivals.barselona);
+      else if (cNorm.includes('almanya')) selected = structuredClone(arrivals.berlin);
+      else if (cNorm.includes('hollanda')) selected = structuredClone(arrivals.amsterdam);
+      else if (cNorm.includes('avusturya')) selected = structuredClone(arrivals.viyana);
+      else if (cNorm.includes('yunanistan')) selected = structuredClone(arrivals.atina);
+      else if (cNorm.includes('cekya')) selected = structuredClone(arrivals.prag);
+      else if (cNorm.includes('bae')) selected = structuredClone(arrivals.dubai);
+      else if (cNorm.includes('abd')) selected = structuredClone(arrivals.newyork);
+      else if (cNorm.includes('isvicre')) selected = structuredClone(arrivals.zurih);
+      else if (cNorm.includes('macaristan')) selected = structuredClone(arrivals.budapeste);
+    }
 
     if (selected) {
-      if (detected) { selected.airportName = detected.name; selected.airportCode = detected.code; }
+      if (detected) {
+        selected.airportName = detected.name;
+        selected.airportCode = detected.code;
+        selected.city = detected.city;
+      }
       if (countryText) selected.country = countryText;
       return selected;
     }
 
-    const base = structuredClone(arrivals.roma);
-    if (!q.includes('roma') && !q.includes('fco')) {
-      base.airportName = detected ? detected.name : (airportText || base.airportName);
-      base.airportCode = detected ? detected.code : 'INT';
-      base.city = detected ? detected.city : (hotelText.split(',').pop().trim() || base.city);
-      base.country = countryText || (detected ? detected.country : base.country);
-    }
-    return base;
+    // Küratörlü 14 şehir dışındaki HERHANGİ BİR şehir/ülke için Roma yerine o ülkeye özel dinamik rehber üret!
+    const targetCountry = countryText || detected?.country || '';
+    const meta = getCountryMeta(targetCountry);
+    const targetCity = detected?.city || (airportText.split('(')[0].trim()) || meta.defaultCity || targetCountry;
+    const targetAirport = detected?.name || airportText || `${targetCity} Uluslararası Havalimanı`;
+    const targetCode = detected?.code || (airportText.match(/\(([A-Z]{3})\)/)?.[1] || 'INT');
+
+    return buildDynamicArrivalTemplate(targetAirport, targetCode, targetCity, targetCountry, hotelText);
   }
 
   async function generateArrivalPlan() {
@@ -639,6 +856,7 @@
   state.layovers = [];
   state.selectedCountry = '';
   state.detectedAirport = (window.AIRPORTS_CATALOG || [])[0] || null;
+  state.activeDestinationCity = state.detectedAirport?.city || 'Roma';
 
   function updateFlightRoutePreview() {
     const depVal = departureInputEl.value.trim();
@@ -804,27 +1022,152 @@
     clearCountryBtn.style.display = countryInputEl.value.trim() ? 'inline-block' : 'none';
   }
 
-  function applySelectedCountry(countryName, openAirportsDropdown = false) {
-    state.selectedCountry = countryName.trim();
-    countryInputEl.value = state.selectedCountry;
-    updateClearCountryBtn();
-    countryListEl.classList.remove('open');
+  function highlightActiveCountryChip(countryName) {
+    const nc = normalizeTR(countryName);
+    document.querySelectorAll('#quick-country-chips button[data-quick-country]').forEach((b) => {
+      b.classList.toggle('active', Boolean(nc) && normalizeTR(b.dataset.quickCountry) === nc);
+    });
+  }
 
-    const assistantCountryEl = document.getElementById('assistant-country-input');
-    if (assistantCountryEl && state.selectedCountry) {
-      assistantCountryEl.value = state.selectedCountry;
+  // Seçilen iniş ülkesi veya havalimanına göre uygulamanın TÜM bölümlerini anında güncelle
+  function syncAllModulesToDestination({ country, city, airport, updateAirportInput = false, updateHotelInput = false, refreshArrivalIfVisible = true } = {}) {
+    const prevCity = state.activeDestinationCity || '';
+    const targetCountry = (country || airport?.country || '').trim();
+    const meta = getCountryMeta(targetCountry, city || airport?.city || '');
+    const targetCity = (city || airport?.city || meta.defaultCity || targetCountry || '').trim();
+
+    if (!targetCountry && !targetCity) return;
+
+    const cityChanged = normalizeTR(prevCity) !== normalizeTR(targetCity);
+    state.activeDestinationCity = targetCity;
+
+    if (targetCountry) {
+      state.selectedCountry = targetCountry;
+      if (document.activeElement !== countryInputEl) {
+        countryInputEl.value = targetCountry;
+      }
+      updateClearCountryBtn();
+      highlightActiveCountryChip(targetCountry);
     }
 
-    if (state.selectedCountry) {
-      const countryAirports = getAirportsForCountry(state.selectedCountry);
-      airportInputEl.placeholder = `${state.selectedCountry} havalimanı seçin veya yazın...`;
-      if (openAirportsDropdown && countryAirports.length) {
-        airportInputEl.value = '';
-        setDetectedAirport(countryAirports[0], false);
+    if (airport) {
+      state.detectedAirport = airport;
+      detectedPillEl.textContent = `Tespit edildi: ${airport.city}, ${airport.country} • ${airport.code}`;
+      detectedPillEl.className = 'pill success';
+      detectedPillEl.style.display = 'inline-flex';
+      if (updateAirportInput) {
+        airportInputEl.value = `${airport.name} (${airport.code})`;
+      }
+    } else if (targetCountry) {
+      state.detectedAirport = null;
+      detectedPillEl.textContent = `İniş ülkesi: ${targetCountry} (${targetCity})`;
+      detectedPillEl.className = 'pill success';
+      detectedPillEl.style.display = 'inline-flex';
+    }
+
+    if (targetCity) {
+      hotelInputEl.placeholder = `Örn: ${targetCity} şehir merkezi veya otel adınız`;
+      const curHotel = hotelInputEl.value.trim();
+      const isStaleCityHotel = !curHotel || curHotel === 'Piazza Navona, Roma' || curHotel.endsWith(' Merkez') || cityChanged;
+      if (updateHotelInput || isStaleCityHotel) {
+        hotelInputEl.value = `${targetCity} Merkez`;
+      }
+    }
+
+    // 1. Ülke Asistanı sekmesini senkronize et
+    const assistantCountryEl = document.getElementById('assistant-country-input');
+    if (assistantCountryEl && targetCountry) {
+      assistantCountryEl.value = targetCountry;
+    }
+
+    // 2. Rota ve Keşfet sekmesini senkronize et (Ülke & Şehir)
+    const routeCityEl = document.getElementById('route-city-input');
+    if (routeCityEl && targetCity) {
+      routeCityEl.value = targetCity;
+    }
+    if (targetCountry && Array.isArray(state.countryStays) && state.countryStays.length > 0) {
+      if (normalizeTR(state.countryStays[0].country) !== normalizeTR(targetCountry)) {
+        state.countryStays[0].country = targetCountry;
+        if (typeof renderCountryStaysEditor === 'function') {
+          renderCountryStaysEditor();
+        }
+        // Eğer Rota sekmesinde eski bir ülkenin rotası açık kaldıysa yeni ülkeye göre yenile
+        if (state.currentRoute && normalizeTR(state.currentRoute.country || '') !== normalizeTR(targetCountry)) {
+          if (typeof buildDayRouteForCountry === 'function' && typeof renderRoutePlan === 'function') {
+            const daysCount = Math.min(Math.max(Number(state.countryStays[0].days) || 3, 1), 14);
+            const rebuilt = [];
+            for (let d = 1; d <= daysCount; d++) {
+              rebuilt.push(buildDayRouteForCountry(targetCountry, targetCity, d, d, daysCount));
+            }
+            state.tripDays = rebuilt;
+            state.selectedTripDayIdx = 0;
+            state.currentRoute = { ...rebuilt[0], tripDays: rebuilt };
+            if (typeof renderTripDayTabs === 'function') renderTripDayTabs();
+            renderRoutePlan(rebuilt[0]);
+          }
+        }
+      }
+    }
+
+    // 3. Otel & Konaklama önerileri + 8 güvenilir platform bağlantılarını anında güncelle
+    if (typeof renderTrustedPlatformsGuide === 'function') {
+      renderTrustedPlatformsGuide();
+    }
+    if (typeof searchAndRecommendHotels === 'function' && cityChanged) {
+      searchAndRecommendHotels(true);
+    }
+
+    // 4. Eğer Varış & Ulaşım sonuçları ekranda görünüyorsa (eski Roma veya başka ülke), yeni ülkeye göre anında güncelle!
+    if (refreshArrivalIfVisible && state.currentArrival && cityChanged) {
+      const updatedPlan = findArrivalTemplate(airportInputEl.value.trim(), hotelInputEl.value.trim(), targetCountry);
+      updatedPlan.destinationAddress = hotelInputEl.value.trim() || `${targetCity} Merkez`;
+      if (targetCountry) updatedPlan.country = targetCountry;
+      if (targetCity) updatedPlan.city = targetCity;
+      updatedPlan.departureAirport = state.currentArrival.departureAirport || null;
+      updatedPlan.departureCode = state.currentArrival.departureCode || '';
+      updatedPlan.layovers = state.currentArrival.layovers || [];
+      updatedPlan.id = 'arr_' + Date.now();
+      updatedPlan.createdAt = new Date().toLocaleDateString('tr-TR');
+      state.currentArrival = updatedPlan;
+      renderArrivalPlan(updatedPlan);
+    }
+
+    updateFlightRoutePreview();
+  }
+
+  function applySelectedCountry(countryName, openAirportsDropdown = false) {
+    const cleanCountry = countryName.trim();
+    state.selectedCountry = cleanCountry;
+    countryInputEl.value = cleanCountry;
+    updateClearCountryBtn();
+    highlightActiveCountryChip(cleanCountry);
+    countryListEl.classList.remove('open');
+
+    if (cleanCountry) {
+      const countryAirports = getAirportsForCountry(cleanCountry);
+      airportInputEl.placeholder = `${cleanCountry} havalimanı seçin veya yazın...`;
+      const primaryAp = countryAirports[0] || null;
+      const meta = getCountryMeta(cleanCountry);
+      const targetCity = primaryAp ? primaryAp.city : (meta.defaultCity || cleanCountry);
+
+      syncAllModulesToDestination({
+        country: cleanCountry,
+        city: targetCity,
+        airport: primaryAp,
+        updateAirportInput: Boolean(primaryAp),
+        updateHotelInput: true,
+        refreshArrivalIfVisible: true
+      });
+
+      if (!primaryAp) {
+        airportInputEl.value = `${targetCity} Havalimanı`;
+      } else if (openAirportsDropdown && countryAirports.length > 1) {
         renderAirportSuggestions(countryAirports.slice(0, 7));
       }
+      showToast(`Tüm bilgiler ${cleanCountry} (${targetCity}) için güncellendi!`);
     } else {
-      airportInputEl.placeholder = 'Örn: FCO, Roma, Charles de Gaulle, Münih...';
+      airportInputEl.placeholder = 'Örn: FCO, CDG, BER, AMS, LHR, HND, DXB...';
+      highlightActiveCountryChip('');
     }
   }
 
@@ -877,7 +1220,49 @@
     const val = countryInputEl.value.trim();
     state.selectedCountry = val;
     updateClearCountryBtn();
-    renderCountrySuggestions(searchCountries(val));
+    const matches = searchCountries(val);
+    renderCountrySuggestions(matches);
+
+    // Kullanıcı tam bir ülke adı yazdığında (dropdown'a tıklamasa bile) tüm uygulamayı anında o ülkeye senkronize et
+    const normVal = normalizeTR(val);
+    if (normVal.length >= 3) {
+      const exact = COUNTRY_LIST.find((c) =>
+        normalizeTR(c.name) === normVal ||
+        normalizeTR(c.aliases || '').split(' ').includes(normVal)
+      );
+      if (exact) {
+        const countryAirports = getAirportsForCountry(exact.name);
+        const primaryAp = countryAirports[0] || null;
+        syncAllModulesToDestination({
+          country: exact.name,
+          city: primaryAp ? primaryAp.city : getCountryMeta(exact.name).defaultCity,
+          airport: primaryAp,
+          updateAirportInput: Boolean(primaryAp),
+          updateHotelInput: true,
+          refreshArrivalIfVisible: true
+        });
+      }
+    }
+  });
+
+  countryInputEl.addEventListener('change', () => {
+    const val = countryInputEl.value.trim();
+    if (!val) return;
+    const matches = searchCountries(val);
+    if (matches.length > 0) {
+      applySelectedCountry(matches[0].name, false);
+    } else {
+      // Katalogda olmayan bir ülke yazıldıysa yine de Roma'yı temizleyip o ülkeye geçir
+      syncAllModulesToDestination({
+        country: val,
+        city: val,
+        airport: null,
+        updateAirportInput: false,
+        updateHotelInput: true,
+        refreshArrivalIfVisible: true
+      });
+      airportInputEl.value = `${val} Uluslararası Havalimanı`;
+    }
   });
 
   countryInputEl.addEventListener('focus', () => {
@@ -889,35 +1274,32 @@
     airportListEl.classList.remove('open');
   });
 
+  const quickCountryChipsEl = document.getElementById('quick-country-chips');
+  if (quickCountryChipsEl) {
+    quickCountryChipsEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-quick-country]');
+      if (!btn) return;
+      applySelectedCountry(btn.dataset.quickCountry, false);
+    });
+  }
+
   function setDetectedAirport(airport, updateInputText = false) {
-    state.detectedAirport = airport;
     if (airport) {
-      detectedPillEl.textContent = `Tespit edildi: ${airport.city}, ${airport.country} • ${airport.code}`;
-      detectedPillEl.className = 'pill success';
-      detectedPillEl.style.display = 'inline-flex';
-      if (updateInputText) {
-        airportInputEl.value = `${airport.name} (${airport.code})`;
-        if (airport.country) {
-          state.selectedCountry = airport.country;
-          countryInputEl.value = airport.country;
-          updateClearCountryBtn();
-        }
-      }
-      hotelInputEl.placeholder = `Örn: ${airport.city} şehir merkezi veya otel adınız`;
-      // Diğer sekmelerin şehir/ülke bağlamını da otomatik güncelle
-      const routeCityEl = document.getElementById('route-city-input');
-      const assistantCountryEl = document.getElementById('assistant-country-input');
-      if (routeCityEl && airport.city) routeCityEl.value = airport.city;
-      if (assistantCountryEl && airport.country) assistantCountryEl.value = airport.country;
+      syncAllModulesToDestination({
+        country: airport.country || state.selectedCountry,
+        city: airport.city,
+        airport,
+        updateAirportInput: updateInputText,
+        updateHotelInput: updateInputText,
+        refreshArrivalIfVisible: true
+      });
     } else {
+      state.detectedAirport = null;
       detectedPillEl.textContent = state.selectedCountry
         ? `${state.selectedCountry} içinden bir havalimanı yazın`
         : 'Havalimanı adı, şehir veya 3 harfli IATA kodu yazın';
       detectedPillEl.className = 'pill warning';
-    }
-    updateFlightRoutePreview();
-    if (typeof renderTrustedPlatformsGuide === 'function') {
-      renderTrustedPlatformsGuide();
+      updateFlightRoutePreview();
     }
   }
 
@@ -948,7 +1330,6 @@
       else if (city.includes(q) || name.includes(q) || country.includes(q) || aliases.includes(q)) score = 60;
 
       if (score > 0) {
-        // Kullanıcı bir ülke girdiyse o ülkedeki havalimanlarını en üste taşı
         if (countryFilter && (country.includes(countryFilter) || aliases.includes(countryFilter))) {
           score += 50;
         }
@@ -984,10 +1365,7 @@
         if (!chosen) return;
         setDetectedAirport(chosen, true);
         airportListEl.classList.remove('open');
-        // Eğer konaklama alanı hala varsayılan Roma ise yeni şehrin merkeziyle öner
-        if (!hotelInputEl.value.trim() || hotelInputEl.value === 'Piazza Navona, Roma') {
-          hotelInputEl.value = `${chosen.city} Merkez`;
-        }
+        showToast(`${chosen.city}, ${chosen.country} (${chosen.code}) seçildi — tüm bilgiler güncellendi!`);
       });
     });
   }
@@ -1031,7 +1409,6 @@
 
     const localMatches = searchLocalAirports(val);
     if (localMatches.length > 0) {
-      // Yazarken en güçlü eşleşmeyi anında otomatik tespit et
       setDetectedAirport(localMatches[0], false);
       renderAirportSuggestions(localMatches);
     } else {
@@ -1131,6 +1508,7 @@
     hotelInputEl.value = btn.dataset.dest;
     airportListEl.classList.remove('open');
     countryListEl.classList.remove('open');
+    showToast(`${match ? match.city + ', ' + match.country : btn.dataset.airport} için tüm bilgiler güncellendi!`);
   });
 
   document.getElementById('toggle-arrival-form-btn').addEventListener('click', () => {
@@ -1269,8 +1647,19 @@
   }
 
   function getActiveHotelSearchCity() {
-    return state.detectedAirport?.city
-      || document.getElementById('route-city-input')?.value?.trim()
+    if (state.activeDestinationCity) return state.activeDestinationCity;
+    const countryVal = (state.selectedCountry || countryInputEl?.value || '').trim();
+    if (state.detectedAirport?.city) {
+      if (!countryVal || normalizeTR(state.detectedAirport.country).includes(normalizeTR(countryVal))) {
+        return state.detectedAirport.city;
+      }
+    }
+    if (countryVal) {
+      const aps = getAirportsForCountry(countryVal);
+      if (aps.length) return aps[0].city;
+      return getCountryMeta(countryVal).defaultCity || countryVal;
+    }
+    return document.getElementById('route-city-input')?.value?.trim()
       || document.getElementById('airport-input').value.split('(')[0].trim()
       || 'Roma';
   }
@@ -1419,6 +1808,21 @@
     if (norm.includes('paris')) return structuredClone(catalog.paris);
     if (norm.includes('tokyo')) return structuredClone(catalog.tokyo);
     if (norm.includes('londra') || norm.includes('london')) return structuredClone(catalog.londra);
+    if (norm.includes('barselona') || norm.includes('barcelona')) return structuredClone(catalog.barselona);
+    if (norm.includes('berlin')) return structuredClone(catalog.berlin);
+    if (norm.includes('amsterdam')) return structuredClone(catalog.amsterdam);
+    if (norm.includes('viyana') || norm.includes('vienna')) return structuredClone(catalog.viyana);
+    if (norm.includes('atina') || norm.includes('athens')) return structuredClone(catalog.atina);
+    if (norm.includes('prag') || norm.includes('prague')) return structuredClone(catalog.prag);
+    if (norm.includes('dubai')) return structuredClone(catalog.dubai);
+
+    const meta = getCountryMeta(country, city);
+    const curr = meta.code || 'EUR';
+    const rate = meta.tryRate || 38;
+    const upscaleLocal = Math.max(20, Math.round(7800 / rate));
+    const midLocal = Math.max(15, Math.round(5300 / rate));
+    const aptLocal = Math.max(15, Math.round(4900 / rate));
+    const budgetLocal = Math.max(10, Math.round(3200 / rate));
 
     return [
       {
@@ -1430,29 +1834,29 @@
         rating: 9.3,
         reviewCount: 1920,
         budgetTier: 'Üst Segment (₺₺₺)',
-        nightlyPriceLocal: 215,
-        currencyCode: 'EUR',
-        nightlyPriceTRY: 8170,
+        nightlyPriceLocal: upscaleLocal,
+        currencyCode: curr,
+        nightlyPriceTRY: Math.round(upscaleLocal * rate),
         coverImage: './images/hotels/hotel_boutique.jpg',
         gallery: [
-          { url: './images/hotels/hotel_boutique.jpg', caption: 'Tarihi Cephe & Resepsiyon' },
+          { url: './images/hotels/hotel_boutique.jpg', caption: `${city} Tarihi Cephe & Resepsiyon` },
           { url: './images/hotels/room_deluxe.jpg', caption: 'Deluxe King Oda' },
           { url: './images/hotels/room_standard.jpg', caption: 'Superior Çift Kişilik Oda' }
         ],
         checkInTime: '14:00',
         checkOutTime: '12:00',
         breakfastInfo: 'Teras katında zengin açık büfe kahvaltı dahil',
-        cityTaxInfo: 'Şehir vergisi girişte tahsil edilir (~4-6 € / gece)',
+        cityTaxInfo: `Yerel konaklama vergisi girişte tahsil edilebilir (${curr})`,
         amenities: ['Açık Büfe Kahvaltı', 'Çatı Terası', 'Fiber Wi-Fi', '7/24 Resepsiyon', 'Ses Yalıtımı'],
         platformScores: { booking: '9.3/10', google: '4.7/5', tripadvisor: '4.5/5', agoda: '9.2/10' },
         rooms: [
           { name: 'Superior Çift Kişilik Oda', sizeSqm: 22, bedType: '1 Queen Yatak', maxGuests: 2, priceMultiplier: 1.0, image: './images/hotels/room_standard.jpg', amenities: ['Kahvaltı Dahil', 'Yağmur Duş', 'Kahve Makinesi'], breakfastIncluded: true },
           { name: 'Deluxe Geniş Süit', sizeSqm: 32, bedType: '1 King Yatak + Oturma Alanı', maxGuests: 3, priceMultiplier: 1.28, image: './images/hotels/room_deluxe.jpg', amenities: ['Balkon', 'Kahvaltı Dahil', 'Nespresso', 'Bornoz'], breakfastIncluded: true }
         ],
-        reviewSummary: 'Teras kahvaltısı, geniş süit odaları ve güler yüzlü personeliyle en yüksek misafir puanına sahip tesis.',
-        pros: ['Zengin açık büfe kahvaltı', 'Çok yüksek konfor ve temizlik', 'Gezilecek yerlere 5 dk'],
+        reviewSummary: `${city} merkezinde teras kahvaltısı, geniş süit odaları ve güler yüzlü personeliyle yüksek misafir puanlı tesis.`,
+        pros: ['Zengin açık büfe kahvaltı', 'Çok yüksek konfor ve temizlik', `${city} merkezine 5 dk yürüyüş`],
         cons: ['Sezonda fiyatlar artış gösterebilir'],
-        airportTransitNote: 'Havalimanından direkt ekspres veya taksi ile 30-40 dk.',
+        airportTransitNote: `${city} havalimanı ekspres hattı veya taksi ile 25-40 dk.`,
         freeCancellation: true
       },
       {
@@ -1464,9 +1868,9 @@
         rating: 8.9,
         reviewCount: 2850,
         budgetTier: 'Orta (₺₺)',
-        nightlyPriceLocal: 145,
-        currencyCode: 'EUR',
-        nightlyPriceTRY: 5510,
+        nightlyPriceLocal: midLocal,
+        currencyCode: curr,
+        nightlyPriceTRY: Math.round(midLocal * rate),
         coverImage: './images/hotels/hotel_modern.jpg',
         gallery: [
           { url: './images/hotels/hotel_modern.jpg', caption: 'Modern Lobi & Lounge' },
@@ -1475,18 +1879,18 @@
         ],
         checkInTime: '15:00',
         checkOutTime: '11:00',
-        breakfastInfo: 'İsteğe bağlı açık büfe kahvaltı (+16 €)',
-        cityTaxInfo: 'Yerel konaklama vergisi girişte ödenir',
-        amenities: ['Havalimanı Trenine 4 Dk', 'Hızlı Wi-Fi', 'Klima', 'Ücretsiz Bagaj Odası'],
+        breakfastInfo: 'İsteğe bağlı açık büfe kahvaltı',
+        cityTaxInfo: 'Yerel konaklama vergisi girişte ödenebilir',
+        amenities: ['Havalimanı Hattına 4 Dk', 'Hızlı Wi-Fi', 'Klima', 'Ücretsiz Bagaj Odası'],
         platformScores: { booking: '8.9/10', google: '4.5/5', hotelscom: '9.0/10', expedia: '8.8/10' },
         rooms: [
           { name: 'Klasik Çift Kişilik Oda', sizeSqm: 20, bedType: '1 Çift Kişilik veya 2 Tek Yatak', maxGuests: 2, priceMultiplier: 1.0, image: './images/hotels/room_standard.jpg', amenities: ['Smart TV', 'Klima', 'Çalışma Masası'], breakfastIncluded: false },
           { name: 'Executive Üst Kat Oda', sizeSqm: 27, bedType: '1 King Yatak', maxGuests: 3, priceMultiplier: 1.24, image: './images/hotels/room_deluxe.jpg', amenities: ['Şehir Manzarası', 'Kahvaltı Dahil', 'Nespresso'], breakfastIncluded: true }
         ],
         reviewSummary: `Misafir yorumlarında ${city} merkezine yürüme mesafesi, sessiz odaları ve yüksek temizlik puanı öne çıkıyor.`,
-        pros: ['Şehir merkezinde yürüme mesafesi', 'Havalimanı toplu taşımasına yakın', 'Ücretsiz iptal seçeneği'],
+        pros: [`${city} merkezinde yürüme mesafesi`, 'Havalimanı toplu taşımasına yakın', 'Ücretsiz iptal seçeneği'],
         cons: ['Hafta sonu erken rezervasyon önerilir'],
-        airportTransitNote: 'Havalimanı ekspres hattı ile merkeze inip kısa yürüyüşle ulaşılır.',
+        airportTransitNote: `${city} havalimanı ekspres hattı ile merkeze inip kısa yürüyüşle ulaşılır.`,
         freeCancellation: true
       },
       {
@@ -1498,9 +1902,9 @@
         rating: 9.1,
         reviewCount: 480,
         budgetTier: 'Orta (₺₺)',
-        nightlyPriceLocal: 138,
-        currencyCode: 'EUR',
-        nightlyPriceTRY: 5240,
+        nightlyPriceLocal: aptLocal,
+        currencyCode: curr,
+        nightlyPriceTRY: Math.round(aptLocal * rate),
         coverImage: './images/hotels/room_studio.jpg',
         gallery: [
           { url: './images/hotels/room_studio.jpg', caption: 'Aydınlık Stüdyo & Tam Mutfak' },
@@ -1508,7 +1912,7 @@
         ],
         checkInTime: '15:00 (Şifreli Kendi Kendine Giriş)',
         checkOutTime: '11:00',
-        breakfastInfo: 'Tam donanımlı mutfak, kahve makinesi ve çevrede fırınlar',
+        breakfastInfo: 'Tam donanımlı mutfak, kahve makinesi ve çevrede yerel fırınlar',
         cityTaxInfo: 'Vergiler platformda şeffaf gösterilir',
         amenities: ['Tam Mutfak', 'Çamaşır Makinesi', 'Süper Ev Sahibi', 'Temassız Giriş', 'Fiber Wi-Fi'],
         platformScores: { airbnb: '4.90/5', booking: '9.0/10', google: '4.7/5' },
@@ -1519,7 +1923,7 @@
         reviewSummary: `Ev rahatlığında mutfaklı ve çamaşır makineli, ${city} merkezinde yüksek puanlı Süper Ev Sahibi dairesi.`,
         pros: ['Mutfak ile yeme-içme tasarrufu', '7/24 şifreli esnek giriş', 'Uzun konaklamada indirimli'],
         cons: ['Günlük oda temizliği otel gibi değil, talep üzerine yapılır'],
-        airportTransitNote: 'Merkez metro/otobüs durağından 5 dk yürüyüş.',
+        airportTransitNote: `${city} merkez metro/otobüs durağından 5 dk yürüyüş.`,
         freeCancellation: true
       },
       {
@@ -1531,9 +1935,9 @@
         rating: 8.7,
         reviewCount: 3180,
         budgetTier: 'Ekonomik (₺)',
-        nightlyPriceLocal: 88,
-        currencyCode: 'EUR',
-        nightlyPriceTRY: 3345,
+        nightlyPriceLocal: budgetLocal,
+        currencyCode: curr,
+        nightlyPriceTRY: Math.round(budgetLocal * rate),
         coverImage: './images/hotels/room_standard.jpg',
         gallery: [
           { url: './images/hotels/room_standard.jpg', caption: 'Özel Banyolu Ekonomik Oda' },
@@ -1541,17 +1945,17 @@
         ],
         checkInTime: '14:00',
         checkOutTime: '10:30',
-        breakfastInfo: 'Ekonomik kahvaltı (+8 €) & ücretsiz ortak mutfak',
-        cityTaxInfo: 'Düşük kategori şehir vergisi (~3 €)',
+        breakfastInfo: 'Ekonomik kahvaltı & ücretsiz ortak mutfak',
+        cityTaxInfo: 'Düşük kategori şehir vergisi',
         amenities: ['Özel Banyolu Odalar', 'Metroya 2 Dk', 'Ücretsiz Bagaj Kilidi', '7/24 Güvenlik'],
         platformScores: { hostelworld: '9.1/10', booking: '8.7/10', agoda: '8.8/10' },
         rooms: [
           { name: 'Ekonomik Özel Banyolu Oda', sizeSqm: 15, bedType: '1 Çift Kişilik veya 2 Tek Yatak', maxGuests: 2, priceMultiplier: 1.0, image: './images/hotels/room_standard.jpg', amenities: ['Özel Banyo', 'Klima', 'Wi-Fi'], breakfastIncluded: false }
         ],
-        reviewSummary: 'Ekonomik bütçeyle temiz, güvenli ve ulaşım ağının tam ortasında konaklamak isteyen gezginlerin favorisi.',
+        reviewSummary: `${city} ulaşım ağının tam ortasında temiz, güvenli ve ekonomik konaklama seçeneği.`,
         pros: ['Uygun gecelik fiyat', 'Tren ve metro durağına 2 dk', 'Hızlı giriş/çıkış'],
         cons: ['Odalar sade ve kompakt tasarımlı'],
-        airportTransitNote: 'Havalimanı tren/otobüs durağının hemen yanında.',
+        airportTransitNote: `${city} havalimanı tren/otobüs durağının hemen yanında.`,
         freeCancellation: true
       }
     ];
@@ -2416,25 +2820,119 @@
     ];
   }
 
+  function buildDynamicDayRoute(country, city, dayInCountry, globalDayNum, totalDaysInCountry) {
+    const meta = getCountryMeta(country, city);
+    const [baseLat, baseLng] = meta.coords || [48.2082, 16.3738];
+    const curr = meta.code || 'EUR';
+    const rate = meta.tryRate || 38;
+    const midMeal = `${Math.max(5, Math.round(450 / rate))} - ${Math.max(10, Math.round(900 / rate))} ${curr} / kişi`;
+    const budgetMeal = `${Math.max(3, Math.round(220 / rate))} - ${Math.max(6, Math.round(420 / rate))} ${curr} / kişi`;
+
+    const dayThemes = [
+      {
+        title: 'Tarihi Merkez, İkonik Meydanlar & Şehir Kalbi',
+        overview: `${city} (${country}) tarihi merkezi, simge yapıları ve yerel mutfağıyla verimli ilk gün keşfi.`,
+        stops: [
+          { orderIndex: 1, name: `${city} Tarihi Eski Şehir Meydanı`, localName: `${city} Old Town`, category: 'Tarihi Meydan', shortDescription: `${city} tarihinin başladığı ana meydan, tarihi mimari ve sabah kahvesi durakları.`, visitDurationMinutes: 75, recommendedTimeSlot: '09:30 - 10:45', latitude: baseLat, longitude: baseLng, address: `${city} Merkez`, transitTipFromPrevious: `${city} merkez metro / tramvay durağı`, ticketGuide: null },
+          { orderIndex: 2, name: `${city} Ana Katedral / Kültür Müzesi`, localName: `${city} Museum`, category: 'Müze & Mimari', shortDescription: `${country} kültürünü ve sanat mirasını yansıtan ana müze ve anıtsal yapı.`, visitDurationMinutes: 100, recommendedTimeSlot: '11:15 - 13:00', latitude: baseLat + 0.0045, longitude: baseLng + 0.0055, address: `${city} Kültür Bölgesi`, transitTipFromPrevious: '8 dk yürüyüş', ticketGuide: null },
+          { orderIndex: 3, name: `${city} Yerel Çarşı & Yürüyüş Bulvarı`, localName: `${city} Market`, category: 'Semt & Çarşı', shortDescription: 'Yerel lezzetler, sokak kafeleri ve el işi dükkanları.', visitDurationMinutes: 90, recommendedTimeSlot: '14:30 - 16:00', latitude: baseLat - 0.0038, longitude: baseLng + 0.0062, address: `${city} Çarşı`, transitTipFromPrevious: '10 dk yürüyüş veya yerel otobüs', ticketGuide: null },
+          { orderIndex: 4, name: `${city} Panoramik Gün Batımı Noktası`, localName: `${city} Viewpoint`, category: 'Manzara', shortDescription: `Gün batımında ${city} siluetini izlemek ve akşam yemeği için en güzel bölge.`, visitDurationMinutes: 75, recommendedTimeSlot: '17:30 - 18:45', latitude: baseLat + 0.0062, longitude: baseLng - 0.0048, address: `${city} Seyir Terası`, transitTipFromPrevious: '12 dk yürüyüş veya tramvay', ticketGuide: null }
+        ]
+      },
+      {
+        title: 'Yerel Mahalleler, Parklar & Gizli Sokaklar',
+        overview: `Turist kalabalığından uzaklaşarak ${city} yerel mahalleleri, parkları ve gastronomi duraklarını keşfedin.`,
+        stops: [
+          { orderIndex: 1, name: `${city} Merkez Parkı & Botanik Yürüyüşü`, localName: `${city} City Park`, category: 'Park', shortDescription: 'Sabah yürüyüşü, yerel fırından kahvaltı ve huzurlu doğa molası.', visitDurationMinutes: 80, recommendedTimeSlot: '09:30 - 10:50', latitude: baseLat + 0.0085, longitude: baseLng - 0.0065, address: `${city} Park Bölgesi`, transitTipFromPrevious: 'Şehir içi metro veya otobüs', ticketGuide: null },
+          { orderIndex: 2, name: `${city} Sanat & Tasarım Mahallesi`, localName: `${city} Arts Quarter`, category: 'Semt', shortDescription: 'Bağımsız galeriler, 3. nesil kahveciler ve yerel tasarım mağazaları.', visitDurationMinutes: 110, recommendedTimeSlot: '12:00 - 13:50', latitude: baseLat - 0.0060, longitude: baseLng - 0.0050, address: `${city} Sanat Sokağı`, transitTipFromPrevious: '12 dk yürüyüş', ticketGuide: null },
+          { orderIndex: 3, name: `${city} Akşam Gastronomi Sokağı`, localName: `${city} Dining District`, category: 'Lezzet', shortDescription: `${country} yerel mutfağının en beğenilen akşam restoranları.`, visitDurationMinutes: 100, recommendedTimeSlot: '18:00 - 19:40', latitude: baseLat - 0.0022, longitude: baseLng + 0.0032, address: `${city} Merkez`, transitTipFromPrevious: '10 dk yürüyüş', ticketGuide: null }
+        ]
+      }
+    ];
+
+    const theme = dayThemes[(dayInCountry - 1) % dayThemes.length];
+    return {
+      city,
+      country,
+      dayNumber: globalDayNum,
+      dayInCountry,
+      totalDaysInCountry,
+      title: `${city} • ${dayInCountry}. Gün: ${theme.title}`,
+      overview: theme.overview,
+      estimatedWalkingKm: 5.2,
+      stops: theme.stops,
+      restaurants: [
+        {
+          name: `${city} Geleneksel Yerel Mutfağı`,
+          nearStopName: theme.stops[0].name,
+          cuisineType: `${country} Yerel Mutfağı`,
+          budgetTier: 'Orta (₺₺)',
+          tasteTags: ['Yerel Klasik', 'Vejetaryen'],
+          openingHours: '11:30 - 22:30',
+          priceRangeText: midMeal,
+          signatureDishes: [`${country} Özel Ana Yemeği`, 'Günün Çorbası', 'Yerel Tatlı'],
+          address: `${city} Tarihi Merkez`,
+          latitude: baseLat + 0.0018,
+          longitude: baseLng + 0.0021,
+          reservationTip: 'Akşam yemeği için Google Maps üzerinden puanı 4.5+ yerel restoranları kontrol edebilirsiniz.'
+        },
+        {
+          name: `${city} Sokak Lezzetleri & Fırın`,
+          nearStopName: theme.stops[Math.min(2, theme.stops.length - 1)].name,
+          cuisineType: 'Sokak Lezzeti & Kahve',
+          budgetTier: 'Ekonomik (₺)',
+          tasteTags: ['Sokak Lezzeti', 'Kahve & Tatlı', 'Helal Dostu'],
+          openingHours: '08:00 - 21:00',
+          priceRangeText: budgetMeal,
+          signatureDishes: ['Taze Yerel Hamur İşi', 'Özel Kahve', 'Günlük Sandviç'],
+          address: `${city} Çarşı Bölgesi`,
+          latitude: baseLat - 0.0025,
+          longitude: baseLng + 0.0040,
+          reservationTip: 'Rezervasyon gerekmez, gün içinde hızlı mola için idealdir.'
+        }
+      ]
+    };
+  }
+
+  function findCuratedRouteTemplate(country, city) {
+    const routes = window.TRAVEL_DB.routes || {};
+    const nc = normalizeTR(country);
+    const nCity = normalizeTR(city);
+    const combined = `${nCity} ${nc}`;
+
+    if (nCity.includes('roma') || nCity.includes('rome') || (!city && nc.includes('italya'))) return structuredClone(routes.roma);
+    if (nCity.includes('paris') || (!city && nc.includes('fransa'))) return structuredClone(routes.paris);
+    if (nCity.includes('tokyo') || (!city && nc.includes('japonya'))) return structuredClone(routes.tokyo);
+    if (nCity.includes('londra') || nCity.includes('london') || (!city && (nc.includes('birlesik krallik') || nc.includes('ingiltere')))) return structuredClone(routes.londra);
+    if (nCity.includes('barselona') || nCity.includes('barcelona') || (!city && nc.includes('ispanya'))) return structuredClone(routes.barselona);
+    if (nCity.includes('berlin') || (!city && nc.includes('almanya'))) return structuredClone(routes.berlin);
+    if (nCity.includes('amsterdam') || (!city && nc.includes('hollanda'))) return structuredClone(routes.amsterdam);
+    if (nCity.includes('viyana') || nCity.includes('vienna') || (!city && nc.includes('avusturya'))) return structuredClone(routes.viyana);
+    if (nCity.includes('atina') || nCity.includes('athens') || (!city && nc.includes('yunanistan'))) return structuredClone(routes.atina);
+    if (nCity.includes('prag') || nCity.includes('prague') || (!city && nc.includes('cekya'))) return structuredClone(routes.prag);
+    if (nCity.includes('dubai') || (!city && nc.includes('bae'))) return structuredClone(routes.dubai);
+    if (nCity.includes('new york') || combined.includes('newyork')) return structuredClone(routes.newyork);
+    return null;
+  }
+
   function buildDayRouteForCountry(country, cityOverride, dayInCountry, globalDayNum, totalDaysInCountry) {
     const normCountry = normalizeTR(country);
     const pack = window.COUNTRY_ITINERARY_PACKS?.[normCountry];
-    const targetCity = cityOverride || pack?.defaultCity || country;
+    const meta = getCountryMeta(country, cityOverride);
+    const targetCity = cityOverride || pack?.defaultCity || meta.defaultCity || country;
 
-    const baseTemplate = normCountry.includes('fransa') || normalizeTR(targetCity).includes('paris')
-      ? structuredClone(window.TRAVEL_DB.routes.paris)
-      : structuredClone(window.TRAVEL_DB.routes.roma);
+    const curated = findCuratedRouteTemplate(country, targetCity);
 
     let dayPlan = null;
-    if (dayInCountry === 1) {
+    if (dayInCountry === 1 && curated) {
       dayPlan = {
-        ...baseTemplate,
+        ...curated,
         city: targetCity,
         country,
         dayNumber: globalDayNum,
         dayInCountry,
         totalDaysInCountry,
-        title: `${targetCity} • ${dayInCountry}. Gün: Klasik İkonik Duraklar`
+        title: `${targetCity} • ${dayInCountry}. Gün: ${curated.title.replace(/^[^:]+:\s*/, '') || 'Klasik İkonik Duraklar'}`
       };
     } else if (pack?.extraDays && pack.extraDays[dayInCountry - 2]) {
       const extra = structuredClone(pack.extraDays[dayInCountry - 2]);
@@ -2448,26 +2946,13 @@
         overview: extra.overview,
         estimatedWalkingKm: extra.estimatedWalkingKm,
         stops: extra.stops,
-        restaurants: baseTemplate.restaurants
+        restaurants: curated ? curated.restaurants : buildDynamicDayRoute(country, targetCity, dayInCountry, globalDayNum, totalDaysInCountry).restaurants
       };
     } else {
-      const themeNames = [
-        'Yerel Mahalleler, Pazarlar & Gizli Sokaklar',
-        'Müzeler, Parklar & Gün Batımı Manzaraları',
-        'Çevre Kasaba / Günübirlik Kaçamak & Gastronomi',
-        'Alışveriş, Kahve Durakları & Serbest Keşif'
-      ];
-      const theme = themeNames[(dayInCountry - 2) % themeNames.length];
-      dayPlan = {
-        ...baseTemplate,
-        city: targetCity,
-        country,
-        dayNumber: globalDayNum,
-        dayInCountry,
-        totalDaysInCountry,
-        title: `${targetCity} • ${dayInCountry}. Gün: ${theme}`,
-        overview: `${country} (${targetCity}) seyahatinizin ${dayInCountry}. günü için daha sakin tempoda yerel yaşam, lezzet durakları ve keşif planı.`
-      };
+      dayPlan = buildDynamicDayRoute(country, targetCity, dayInCountry, globalDayNum, totalDaysInCountry);
+      if (curated && curated.restaurants && curated.restaurants.length) {
+        dayPlan.restaurants = curated.restaurants;
+      }
     }
 
     dayPlan.stayAreas = getStayAreasForCountry(country, targetCity);

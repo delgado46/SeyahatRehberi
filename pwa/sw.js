@@ -1,4 +1,4 @@
-const CACHE_NAME = 'seyahat-rehberi-v7';
+const CACHE_NAME = 'seyahat-rehberi-v8';
 const APP_SHELL = [
   './',
   './index.html',
