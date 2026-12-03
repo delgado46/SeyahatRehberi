@@ -248,3 +248,41 @@ struct BatchTranslationResponseDTO: Codable, Sendable {
     let detectedLanguageName: String
     let translations: [String]
 }
+
+enum HotelAvailabilityStatus: String, Codable, Sendable {
+    case available = "Müsait"
+    case limited = "Son Odalar"
+    case full = "Dolu"
+}
+
+struct HotelRecommendationDTO: Codable, Identifiable, Hashable, Sendable {
+    var id: UUID = UUID()
+    let name: String
+    let neighborhood: String
+    let address: String
+    let stars: Int
+    let rating: Double
+    let reviewCount: Int
+    let budgetTier: BudgetTier
+    let nightlyPriceLocal: Double
+    let currencyCode: String
+    let nightlyPriceTRY: Double
+    let reviewSummary: String
+    let pros: [String]
+    let cons: [String]
+    let airportTransitNote: String
+    let freeCancellation: Bool
+    var availabilityStatus: HotelAvailabilityStatus = .available
+    var availabilityLabel: String = "Müsait"
+
+    enum CodingKeys: String, CodingKey {
+        case name, neighborhood, address, stars, rating, reviewCount
+        case budgetTier, nightlyPriceLocal, currencyCode, nightlyPriceTRY
+        case reviewSummary, pros, cons, airportTransitNote, freeCancellation
+    }
+}
+
+struct HotelSearchResponseDTO: Codable, Sendable {
+    let hotels: [HotelRecommendationDTO]
+}
+

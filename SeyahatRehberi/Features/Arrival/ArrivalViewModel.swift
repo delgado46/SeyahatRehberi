@@ -18,6 +18,11 @@ final class ArrivalViewModel: NSObject {
         var displayLabel: String { "\(name) (\(code))" }
     }
 
+    enum HotelSortMode: String, CaseIterable {
+        case rating = "Puan & Yorum"
+        case cheapest = "En Ucuz"
+    }
+
     var countryQuery: String = ""
     var countrySuggestions: [String] = []
     var airportQuery: String = "Roma Fiumicino (FCO)"
@@ -26,7 +31,15 @@ final class ArrivalViewModel: NSObject {
 
     var destinationAddress: String = "Piazza Navona, Roma"
     var arrivalTime: Date = .now
-    var passengerCount: Int = 1
+    var passengerCount: Int = 2
+
+    // Otel Önerisi & Tarih Müsaitlik Durumu
+    var checkInDate: Date = Calendar.current.date(byAdding: .day, value: 14, to: Date()) ?? Date()
+    var checkOutDate: Date = Calendar.current.date(byAdding: .day, value: 17, to: Date()) ?? Date().addingTimeInterval(259200)
+    var onlyShowAvailableHotels: Bool = true
+    var hotelSortMode: HotelSortMode = .rating
+    var recommendedHotels: [HotelRecommendationDTO] = []
+    var isLoadingHotels: Bool = false
 
     var sortOption: TransportSortOption = .recommended
     var selectedModeFilter: TransportMode? = nil
@@ -284,6 +297,80 @@ final class ArrivalViewModel: NSObject {
         countryQuery = guide.country
         airportQuery = "\(guide.airportName) (\(guide.airportCode))"
         destinationAddress = guide.destinationAddress
+    }
+
+    // MARK: - Otel Önerisi & Tarih Kontrolü
+
+    var stayNights: Int {
+        let start = Calendar.current.startOfDay(for: checkInDate)
+        let end = Calendar.current.startOfDay(for: checkOutDate)
+        return max(0, Calendar.current.dateComponents([.day], from: start, to: end).day ?? 0)
+    }
+
+    var hotelDateValidationError: String? {
+        let today = Calendar.current.startOfDay(for: Date())
+        let start = Calendar.current.startOfDay(for: checkInDate)
+        if start < today {
+            return "Giriş tarihi bugünden önceki bir tarih olamaz."
+        }
+        if stayNights < 1 {
+            return "Çıkış tarihi giriş tarihinden en az 1 gün sonra olmalıdır."
+        }
+        if stayNights > 30 {
+            return "En fazla 30 gecelik konaklama aralığı seçilebilir."
+        }
+        return nil
+    }
+
+    var displayedHotels: [HotelRecommendationDTO] {
+        let filtered = recommendedHotels.filter { hotel in
+            !onlyShowAvailableHotels || hotel.availabilityStatus != .full
+        }
+        switch hotelSortMode {
+        case .rating:
+            return filtered.sorted { ($0.rating, $0.reviewCount) > ($1.rating, $1.reviewCount) }
+        case .cheapest:
+            return filtered.sorted { $0.nightlyPriceTRY < $1.nightlyPriceTRY }
+        }
+    }
+
+    func searchRecommendedHotels() async {
+        guard hotelDateValidationError == nil else { return }
+        isLoadingHotels = true
+        errorMessage = nil
+
+        let city = detectedAirport?.city
+            ?? airportQuery.components(separatedBy: "(").first?.trimmingCharacters(in: .whitespacesAndNewlines)
+            ?? "Roma"
+        let country = countryQuery.isEmpty ? (detectedAirport?.country ?? "") : countryQuery
+
+        do {
+            recommendedHotels = try await TravelGuideOrchestrator.shared.recommendHotels(
+                city: city,
+                country: country,
+                checkIn: checkInDate,
+                checkOut: checkOutDate,
+                guests: passengerCount
+            )
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        isLoadingHotels = false
+    }
+
+    func selectHotelAsDestination(_ hotel: HotelRecommendationDTO) {
+        destinationAddress = "\(hotel.name), \(hotel.address)"
+        addressSuggestions = []
+    }
+
+    func bookingLiveURL(for hotel: HotelRecommendationDTO) -> URL? {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+        let checkInStr = formatter.string(from: checkInDate)
+        let checkOutStr = formatter.string(from: checkOutDate)
+        let city = detectedAirport?.city ?? ""
+        let query = "\(hotel.name), \(city)".addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+        return URL(string: "https://www.booking.com/searchresults.tr.html?ss=\(query)&checkin=\(checkInStr)&checkout=\(checkOutStr)&group_adults=\(passengerCount)&no_rooms=1")
     }
 }
 

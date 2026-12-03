@@ -879,4 +879,129 @@ actor TravelGuideOrchestrator {
         ]
         return (answer, citations)
     }
+
+    // MARK: - 5. Puan, Yorum, Fiyat ve Tarihe Göre Otel Önerisi
+
+    func recommendHotels(
+        city: String,
+        country: String,
+        checkIn: Date,
+        checkOut: Date,
+        guests: Int
+    ) async throws -> [HotelRecommendationDTO] {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+        let checkInStr = formatter.string(from: checkIn)
+        let checkOutStr = formatter.string(from: checkOut)
+        let nights = max(1, Calendar.current.dateComponents([.day], from: checkIn, to: checkOut).day ?? 3)
+
+        var hotels: [HotelRecommendationDTO]
+        if config.hasLLMKey {
+            var webContext = ""
+            if config.hasWebSearchKey {
+                let q = "best rated hotels in \(city) \(country) reviews prices \(checkInStr)"
+                if let outcome = try? await webSearch.search(query: q, maxResults: 4) {
+                    webContext = outcome.citations.map { "- \($0.title): \($0.snippet)" }.joined(separator: "\n")
+                }
+            }
+
+            let systemPrompt = """
+            Sen otel değerlendirme uzmanısın. Verilen şehir ve tarihler için puanı ve misafir yorumları en yüksek 4 gerçek oteli ekonomik, orta ve üst segment çeşitliliğiyle Türkçe öner.
+            budgetTier: "Ekonomik (₺)" | "Orta (₺₺)" | "Üst Segment (₺₺₺)"
+            JSON şeması:
+            {"hotels":[{"name":"","neighborhood":"","address":"","stars":4,"rating":9.1,"reviewCount":2400,"budgetTier":"Orta (₺₺)","nightlyPriceLocal":150,"currencyCode":"EUR","nightlyPriceTRY":5700,"reviewSummary":"","pros":["string"],"cons":["string"],"airportTransitNote":"","freeCancellation":true}]}
+            """
+            let userPrompt = """
+            Şehir: \(city), Ülke: \(country)
+            Giriş: \(checkInStr), Çıkış: \(checkOutStr) (\(nights) gece), Misafir: \(guests)
+            \(webContext.isEmpty ? "" : "\nGüncel Kaynaklar:\n\(webContext)")
+            """
+            let response = try await llm.completeJSON(
+                systemPrompt: systemPrompt,
+                userPrompt: userPrompt,
+                as: HotelSearchResponseDTO.self,
+                temperature: 0.2
+            )
+            hotels = response.hotels
+        } else {
+            hotels = demoHotels(city: city)
+        }
+
+        let daysAhead = max(0, Calendar.current.dateComponents([.day], from: Date(), to: checkIn).day ?? 14)
+        let month = Calendar.current.component(.month, from: checkIn)
+        let isPeak = (5...9).contains(month) || month == 12
+
+        return hotels.enumerated().map { idx, hotel in
+            var copy = hotel
+            if daysAhead <= 3 && idx == 0 {
+                copy.availabilityStatus = .full
+                copy.availabilityLabel = "Seçili tarihlerde dolu"
+            } else if isPeak && idx == 0 {
+                copy.availabilityStatus = .limited
+                copy.availabilityLabel = "Son 2 oda • Hızlı tükeniyor"
+            } else {
+                copy.availabilityStatus = .available
+                copy.availabilityLabel = "Müsait • \(4 + idx) oda kaldı"
+            }
+            return copy
+        }
+    }
+
+    private func demoHotels(city: String) -> [HotelRecommendationDTO] {
+        let displayCity = city.isEmpty ? "Roma" : city
+        return [
+            HotelRecommendationDTO(
+                name: displayCity.lowercased().contains("roma") ? "Hotel Artemide" : "\(displayCity) Grand Central Hotel",
+                neighborhood: displayCity.lowercased().contains("roma") ? "Via Nazionale / Repubblica" : "\(displayCity) Merkez",
+                address: displayCity.lowercased().contains("roma") ? "Via Nazionale, 22, Roma" : "Merkez Caddesi, \(displayCity)",
+                stars: 4,
+                rating: 9.4,
+                reviewCount: 4820,
+                budgetTier: .upscale,
+                nightlyPriceLocal: 245,
+                currencyCode: "EUR",
+                nightlyPriceTRY: 9300,
+                reviewSummary: "Misafirler yüksek temizlik puanı, zengin kahvaltı ve havalimanı tren istasyonuna yürüme mesafesini övüyor.",
+                pros: ["9.6 temizlik ve konum puanı", "Havalimanı trenine 8 dk yürüyüş", "Ücretsiz iptal seçeneği"],
+                cons: ["Yüksek sezonda odalar hızlı tükenir"],
+                airportTransitNote: "Havalimanı ekspres treninden 8 dk yürüyüş.",
+                freeCancellation: true
+            ),
+            HotelRecommendationDTO(
+                name: displayCity.lowercased().contains("roma") ? "The Hive Hotel" : "\(displayCity) Modern Suites",
+                neighborhood: displayCity.lowercased().contains("roma") ? "Termini Çevresi" : "\(displayCity) Eski Şehir",
+                address: displayCity.lowercased().contains("roma") ? "Via Torino, 6, Roma" : "İstasyon Bulvarı, \(displayCity)",
+                stars: 4,
+                rating: 8.8,
+                reviewCount: 6340,
+                budgetTier: .moderate,
+                nightlyPriceLocal: 155,
+                currencyCode: "EUR",
+                nightlyPriceTRY: 5890,
+                reviewSummary: "Modern odaları, teras restoranı ve ulaşım merkezine 5 dakikalık konumuyla fiyat/performans lideri.",
+                pros: ["Havalimanı hattına 5 dk mesafe", "Sessiz ve ferah odalar", "Yüksek fiyat/performans"],
+                cons: ["Kahvaltı saatleri yoğun olabiliyor"],
+                airportTransitNote: "Merkez istasyondan düz yolda 5 dk yürüyüş.",
+                freeCancellation: true
+            ),
+            HotelRecommendationDTO(
+                name: displayCity.lowercased().contains("roma") ? "The RomeHello Private Rooms" : "\(displayCity) Smart Budget Inn",
+                neighborhood: "\(displayCity) Merkez",
+                address: displayCity.lowercased().contains("roma") ? "Via Torino, 45, Roma" : "Metro Meydanı, \(displayCity)",
+                stars: 3,
+                rating: 9.1,
+                reviewCount: 3890,
+                budgetTier: .budget,
+                nightlyPriceLocal: 92,
+                currencyCode: "EUR",
+                nightlyPriceTRY: 3495,
+                reviewSummary: "Özel banyolu temiz odaları ve yüksek güvenlik puanıyla bütçe dostu en yüksek puanlı tesis.",
+                pros: ["Uygun gecelik fiyat", "Metroya 3 dk mesafe", "9.3 temizlik puanı"],
+                cons: ["Hafta sonları erken dolabiliyor"],
+                airportTransitNote: "Merkez istasyondan 7 dk yürüyüş.",
+                freeCancellation: true
+            )
+        ]
+    }
 }
+

@@ -98,7 +98,7 @@
               <label class="field-label" for="passenger-count">Yolcu Sayısı</label>
               <select id="passenger-count" class="select">
                 <option value="1">1 Yolcu</option>
-                <option value="2">2 Yolcu</option>
+                <option value="2" selected>2 Yolcu</option>
                 <option value="3">3 Yolcu</option>
                 <option value="4">4 Yolcu</option>
               </select>
@@ -109,6 +109,48 @@
             Adım Adım Varış Rehberi Oluştur
           </button>
         </div>
+      </section>
+
+      <!-- OTEL ÖNERİSİ, PUAN/YORUM VE TARİH MÜSAİTLİK KONTROLÜ -->
+      <section class="card" id="hotel-finder-card">
+        <div class="card-title-row">
+          <h2 class="card-title">Otel Önerileri & Müsaitlik</h2>
+          <span id="hotel-nights-pill" class="pill">3 Gece</span>
+        </div>
+        <p class="small-muted" style="margin:-4px 0 10px;">
+          Seçtiğiniz şehir/havalimanı ve tarihler için puanı ve misafir yorumları en yüksek otelleri fiyat ve müsaitlik durumuyla listeleyin.
+        </p>
+
+        <div class="form-row">
+          <div>
+            <label class="field-label" for="hotel-checkin">Giriş Tarihi</label>
+            <input id="hotel-checkin" class="input" type="date" />
+          </div>
+          <div>
+            <label class="field-label" for="hotel-checkout">Çıkış Tarihi</label>
+            <input id="hotel-checkout" class="input" type="date" />
+          </div>
+        </div>
+
+        <div id="hotel-date-error" class="small-muted" style="color:var(--danger); margin-top:6px; display:none;"></div>
+
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:10px; flex-wrap:wrap;">
+          <label style="display:flex; align-items:center; gap:6px; font-size:12.5px; font-weight:600; cursor:pointer;">
+            <input id="only-available-hotels" type="checkbox" checked />
+            Sadece Müsait Otelleri Göster
+          </label>
+          <select id="hotel-sort-select" class="select" style="width:auto; padding:6px 10px; font-size:12.5px;">
+            <option value="rating">En Yüksek Puan & Yorum</option>
+            <option value="price">En Uygun Fiyat</option>
+            <option value="value">Fiyat / Performans</option>
+          </select>
+        </div>
+
+        <button id="search-hotels-btn" class="btn-primary accent" style="margin-top:12px;" type="button">
+          Tarihleri Kontrol Et ve Otel Öner
+        </button>
+
+        <div id="hotel-results-list" style="display:flex; flex-direction:column; gap:12px; margin-top:14px;"></div>
       </section>
 
       <div id="arrival-results"></div>

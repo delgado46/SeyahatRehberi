@@ -24,6 +24,7 @@ struct ArrivalGuideView: View {
             ScrollView {
                 VStack(spacing: 16) {
                     plannerCard
+                    HotelRecommendationsSection(viewModel: viewModel)
 
                     if let error = viewModel.errorMessage {
                         HStack(spacing: 8) {
