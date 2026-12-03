@@ -216,18 +216,34 @@
   // =========================================================================
   // MODÜL 1: HAVALİMANINDAN KONAKLAMAYA VARIŞ REHBERİ + BİLET REHBERİ
   // =========================================================================
+  function normalizeTR(str) {
+    return String(str || '')
+      .toLowerCase()
+      .replace(/ı/g, 'i').replace(/İ/g, 'i').replace(/i̇/g, 'i')
+      .replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ş/g, 's')
+      .replace(/ö/g, 'o').replace(/ç/g, 'c')
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  }
+
   function findArrivalTemplate(airportText, hotelText) {
-    const q = (airportText + ' ' + hotelText).toLowerCase();
-    if (q.includes('paris') || q.includes('cdg') || q.includes('orly')) {
-      return structuredClone(window.TRAVEL_DB.arrivals.paris);
+    const q = normalizeTR(airportText + ' ' + hotelText);
+    const detected = state.detectedAirport;
+    if (q.includes('paris') || q.includes('cdg') || q.includes('ory')) {
+      const p = structuredClone(window.TRAVEL_DB.arrivals.paris);
+      if (detected) { p.airportName = detected.name; p.airportCode = detected.code; }
+      return p;
     }
-    if (q.includes('tokyo') || q.includes('haneda') || q.includes('narita') || q.includes('hnd')) {
-      return structuredClone(window.TRAVEL_DB.arrivals.tokyo);
+    if (q.includes('tokyo') || q.includes('haneda') || q.includes('narita') || q.includes('hnd') || q.includes('nrt')) {
+      const t = structuredClone(window.TRAVEL_DB.arrivals.tokyo);
+      if (detected) { t.airportName = detected.name; t.airportCode = detected.code; }
+      return t;
     }
     const base = structuredClone(window.TRAVEL_DB.arrivals.roma);
     if (!q.includes('roma') && !q.includes('fco')) {
-      base.airportName = airportText || base.airportName;
-      base.city = hotelText.split(',').pop().trim() || base.city;
+      base.airportName = detected ? detected.name : (airportText || base.airportName);
+      base.airportCode = detected ? detected.code : 'INT';
+      base.city = detected ? detected.city : (hotelText.split(',').pop().trim() || base.city);
+      base.country = detected ? detected.country : base.country;
     }
     return base;
   }
@@ -507,11 +523,233 @@
     if (e.target.id === 'ticket-modal') e.target.classList.remove('open');
   });
 
+  // --- Havalimanı Yazarken Otomatik Tespit ve Tamamlama ---
+  const airportInputEl = document.getElementById('airport-input');
+  const airportListEl = document.getElementById('airport-suggestions');
+  const detectedPillEl = document.getElementById('detected-airport-pill');
+  const hotelInputEl = document.getElementById('hotel-input');
+  const hotelListEl = document.getElementById('hotel-suggestions');
+
+  let airportRemoteTimer = null;
+  let hotelRemoteTimer = null;
+
+  state.detectedAirport = (window.AIRPORTS_CATALOG || [])[0] || null;
+
+  function setDetectedAirport(airport, updateInputText = false) {
+    state.detectedAirport = airport;
+    if (airport) {
+      detectedPillEl.textContent = `Tespit edildi: ${airport.city}, ${airport.country} • ${airport.code}`;
+      detectedPillEl.className = 'pill success';
+      detectedPillEl.style.display = 'inline-flex';
+      if (updateInputText) {
+        airportInputEl.value = `${airport.name} (${airport.code})`;
+      }
+      hotelInputEl.placeholder = `Örn: ${airport.city} şehir merkezi veya otel adınız`;
+      // Diğer sekmelerin şehir/ülke bağlamını da otomatik güncelle
+      const routeCityEl = document.getElementById('route-city-input');
+      const assistantCountryEl = document.getElementById('assistant-country-input');
+      if (routeCityEl && airport.city) routeCityEl.value = airport.city;
+      if (assistantCountryEl && airport.country) assistantCountryEl.value = airport.country;
+    } else {
+      detectedPillEl.textContent = 'Havalimanı adı, şehir veya 3 harfli IATA kodu yazın';
+      detectedPillEl.className = 'pill warning';
+    }
+  }
+
+  function searchLocalAirports(rawQuery) {
+    const q = normalizeTR(rawQuery).trim();
+    if (!q) return [];
+    const catalog = window.AIRPORTS_CATALOG || [];
+
+    const scored = [];
+    for (const ap of catalog) {
+      const code = normalizeTR(ap.code);
+      const city = normalizeTR(ap.city);
+      const name = normalizeTR(ap.name);
+      const country = normalizeTR(ap.country);
+      const aliases = normalizeTR(ap.aliases || '');
+
+      let score = 0;
+      if (code === q) score = 100;
+      else if (code.startsWith(q)) score = 90;
+      else if (city.startsWith(q)) score = 85;
+      else if (name.startsWith(q)) score = 80;
+      else if (aliases.split(' ').some((a) => a.startsWith(q))) score = 75;
+      else if (city.includes(q) || name.includes(q) || country.includes(q) || aliases.includes(q)) score = 60;
+
+      if (score > 0) scored.push({ ap, score });
+    }
+
+    scored.sort((a, b) => b.score - a.score);
+    return scored.slice(0, 6).map((s) => s.ap);
+  }
+
+  function renderAirportSuggestions(items) {
+    if (!items.length) {
+      airportListEl.classList.remove('open');
+      airportListEl.innerHTML = '';
+      return;
+    }
+
+    airportListEl.innerHTML = items.map((ap, i) => `
+      <button type="button" class="autocomplete-item" data-ap-idx="${i}" role="option">
+        <div>
+          <div style="font-size:13.5px; font-weight:700;">${escHtml(ap.name)}</div>
+          <div class="small-muted">${escHtml(ap.city)}, ${escHtml(ap.country)}</div>
+        </div>
+        <span class="autocomplete-code">${escHtml(ap.code)}</span>
+      </button>
+    `).join('');
+    airportListEl.classList.add('open');
+
+    airportListEl.querySelectorAll('.autocomplete-item').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const chosen = items[Number(btn.dataset.apIdx)];
+        if (!chosen) return;
+        setDetectedAirport(chosen, true);
+        airportListEl.classList.remove('open');
+        // Eğer konaklama alanı hala varsayılan Roma ise yeni şehrin merkeziyle öner
+        if (!hotelInputEl.value.trim() || hotelInputEl.value === 'Piazza Navona, Roma') {
+          hotelInputEl.value = `${chosen.city} Merkez`;
+        }
+      });
+    });
+  }
+
+  async function searchRemoteAirports(query) {
+    if (!navigator.onLine || query.trim().length < 3) return [];
+    try {
+      const url = `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=5&accept-language=tr&q=${encodeURIComponent(query + ' airport')}`;
+      const res = await fetch(url);
+      if (!res.ok) return [];
+      const rows = await res.json();
+      return rows
+        .filter((r) => r.class === 'aeroway' || (r.display_name || '').toLowerCase().includes('airport') || (r.display_name || '').toLowerCase().includes('havaliman'))
+        .map((r) => {
+          const shortName = (r.name || r.display_name.split(',')[0]).trim();
+          const city = r.address?.city || r.address?.town || r.address?.state || shortName;
+          const country = r.address?.country || '';
+          const iataMatch = (r.display_name || '').match(/\b([A-Z]{3})\b/);
+          return {
+            code: iataMatch ? iataMatch[1] : 'AIR',
+            name: shortName,
+            city,
+            country
+          };
+        });
+    } catch {
+      return [];
+    }
+  }
+
+  airportInputEl.addEventListener('input', () => {
+    const val = airportInputEl.value.trim();
+    if (!val) {
+      setDetectedAirport(null, false);
+      renderAirportSuggestions([]);
+      return;
+    }
+
+    const localMatches = searchLocalAirports(val);
+    if (localMatches.length > 0) {
+      // Yazarken en güçlü eşleşmeyi anında otomatik tespit et
+      setDetectedAirport(localMatches[0], false);
+      renderAirportSuggestions(localMatches);
+    } else {
+      detectedPillEl.textContent = 'Dünya genelinde havalimanı aranıyor...';
+      detectedPillEl.className = 'pill';
+      renderAirportSuggestions([]);
+    }
+
+    clearTimeout(airportRemoteTimer);
+    if (localMatches.length < 2 && val.length >= 3 && navigator.onLine) {
+      airportRemoteTimer = setTimeout(async () => {
+        const remote = await searchRemoteAirports(val);
+        if (airportInputEl.value.trim() !== val) return;
+        const merged = [...localMatches];
+        for (const r of remote) {
+          if (!merged.some((m) => normalizeTR(m.name) === normalizeTR(r.name))) {
+            merged.push(r);
+          }
+        }
+        if (merged.length > 0) {
+          setDetectedAirport(merged[0], false);
+          renderAirportSuggestions(merged.slice(0, 6));
+        } else {
+          setDetectedAirport(null, false);
+        }
+      }, 380);
+    }
+  });
+
+  airportInputEl.addEventListener('focus', () => {
+    const val = airportInputEl.value.trim();
+    if (val) {
+      const matches = searchLocalAirports(val);
+      if (matches.length) renderAirportSuggestions(matches);
+    }
+  });
+
+  // Konaklama adresi için tespit edilen şehre odaklı otomatik tamamlama
+  hotelInputEl.addEventListener('input', () => {
+    const val = hotelInputEl.value.trim();
+    clearTimeout(hotelRemoteTimer);
+    if (val.length < 3 || !navigator.onLine) {
+      hotelListEl.classList.remove('open');
+      return;
+    }
+    hotelRemoteTimer = setTimeout(async () => {
+      try {
+        const cityBias = state.detectedAirport ? ` ${state.detectedAirport.city}` : '';
+        const url = `https://nominatim.openstreetmap.org/search?format=json&limit=4&accept-language=tr&q=${encodeURIComponent(val + cityBias)}`;
+        const res = await fetch(url);
+        if (!res.ok) return;
+        const rows = await res.json();
+        if (hotelInputEl.value.trim() !== val || !rows.length) {
+          hotelListEl.classList.remove('open');
+          return;
+        }
+        hotelListEl.innerHTML = rows.map((r, i) => `
+          <button type="button" class="autocomplete-item" data-hotel-idx="${i}" role="option">
+            <div>
+              <div style="font-size:13px; font-weight:600;">${escHtml(r.display_name.split(',').slice(0, 2).join(', '))}</div>
+              <div class="small-muted">${escHtml(r.display_name.split(',').slice(2, 4).join(', '))}</div>
+            </div>
+          </button>
+        `).join('');
+        hotelListEl.classList.add('open');
+        hotelListEl.querySelectorAll('.autocomplete-item').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const chosen = rows[Number(btn.dataset.hotelIdx)];
+            if (chosen) {
+              hotelInputEl.value = chosen.display_name.split(',').slice(0, 3).join(', ');
+            }
+            hotelListEl.classList.remove('open');
+          });
+        });
+      } catch {}
+    }, 420);
+  });
+
+  // Dışarı tıklanınca öneri listelerini kapat
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.autocomplete-wrap')) {
+      airportListEl.classList.remove('open');
+      hotelListEl.classList.remove('open');
+    }
+  });
+
   document.getElementById('quick-airport-chips').addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-airport]');
     if (!btn) return;
-    document.getElementById('airport-input').value = btn.dataset.airport;
-    document.getElementById('hotel-input').value = btn.dataset.dest;
+    const match = (window.AIRPORTS_CATALOG || []).find((a) => a.code === btn.dataset.code);
+    if (match) {
+      setDetectedAirport(match, true);
+    } else {
+      airportInputEl.value = btn.dataset.airport;
+    }
+    hotelInputEl.value = btn.dataset.dest;
+    airportListEl.classList.remove('open');
   });
 
   document.getElementById('toggle-arrival-form-btn').addEventListener('click', () => {

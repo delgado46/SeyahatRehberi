@@ -56,19 +56,29 @@
         </div>
 
         <div id="arrival-form-body">
-          <label class="field-label" for="airport-input">İniş Yapılacak Havalimanı</label>
-          <input id="airport-input" class="input" type="text" value="Roma Fiumicino (FCO)" placeholder="Örn: Roma Fiumicino (FCO)" />
+          <label class="field-label" for="airport-input">İniş Yapılacak Havalimanı (Kod, Şehir veya Ad Yazın)</label>
+          <div class="autocomplete-wrap">
+            <input id="airport-input" class="input" type="text" value="Roma Fiumicino (FCO)" placeholder="Örn: FCO, Roma, Charles de Gaulle, Münih..." autocomplete="off" />
+            <div id="airport-suggestions" class="autocomplete-list" role="listbox" aria-label="Havalimanı önerileri"></div>
+          </div>
+
+          <div id="detected-airport-row" class="detected-badge-row">
+            <span id="detected-airport-pill" class="pill success">Tespit edildi: Roma, İtalya • FCO</span>
+          </div>
 
           <div class="chips-scroll" style="margin-top:8px" id="quick-airport-chips">
-            <button type="button" class="chip" data-airport="Roma Fiumicino (FCO)" data-dest="Piazza Navona, Roma">Roma (FCO)</button>
-            <button type="button" class="chip" data-airport="Paris Charles de Gaulle (CDG)" data-dest="Le Marais, Paris">Paris (CDG)</button>
-            <button type="button" class="chip" data-airport="Tokyo Haneda (HND)" data-dest="Shinjuku, Tokyo">Tokyo (HND)</button>
-            <button type="button" class="chip" data-airport="Londra Heathrow (LHR)" data-dest="Soho, Londra">Londra (LHR)</button>
-            <button type="button" class="chip" data-airport="Barselona El Prat (BCN)" data-dest="Eixample, Barselona">Barselona (BCN)</button>
+            <button type="button" class="chip" data-code="FCO" data-airport="Roma Fiumicino (FCO)" data-dest="Piazza Navona, Roma">Roma (FCO)</button>
+            <button type="button" class="chip" data-code="CDG" data-airport="Paris Charles de Gaulle (CDG)" data-dest="Le Marais, Paris">Paris (CDG)</button>
+            <button type="button" class="chip" data-code="HND" data-airport="Tokyo Haneda (HND)" data-dest="Shinjuku, Tokyo">Tokyo (HND)</button>
+            <button type="button" class="chip" data-code="LHR" data-airport="Londra Heathrow (LHR)" data-dest="Soho, Londra">Londra (LHR)</button>
+            <button type="button" class="chip" data-code="BCN" data-airport="Barselona El Prat (BCN)" data-dest="Eixample, Barselona">Barselona (BCN)</button>
           </div>
 
           <label class="field-label" for="hotel-input">Otel veya Konaklama Adresi</label>
-          <input id="hotel-input" class="input" type="text" value="Piazza Navona, Roma" placeholder="Örn: Hotel Artemide, Via Nazionale" />
+          <div class="autocomplete-wrap">
+            <input id="hotel-input" class="input" type="text" value="Piazza Navona, Roma" placeholder="Örn: Hotel Artemide, Via Nazionale" autocomplete="off" />
+            <div id="hotel-suggestions" class="autocomplete-list" role="listbox" aria-label="Adres önerileri"></div>
+          </div>
 
           <div class="form-row" style="margin-top:4px">
             <div>

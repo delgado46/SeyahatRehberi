@@ -113,14 +113,61 @@ struct ArrivalGuideView: View {
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.secondary)
 
-                        TextField("Örn: Roma Fiumicino (FCO)", text: $viewModel.airportQuery)
-                            .textFieldStyle(.roundedBorder)
+                        TextField(
+                            "Örn: FCO, Roma, Charles de Gaulle, Münih...",
+                            text: Binding(
+                                get: { viewModel.airportQuery },
+                                set: { viewModel.updateAirportQuery($0) }
+                            )
+                        )
+                        .textFieldStyle(.roundedBorder)
+
+                        if let detected = viewModel.detectedAirport {
+                            BadgePill(
+                                "Tespit edildi: \(detected.city)\(detected.country.isEmpty ? "" : ", \(detected.country)") • \(detected.code)",
+                                icon: "checkmark.circle.fill",
+                                color: AppTheme.success
+                            )
+                        }
+
+                        if !viewModel.airportSuggestions.isEmpty {
+                            VStack(alignment: .leading, spacing: 0) {
+                                ForEach(viewModel.airportSuggestions) { suggestion in
+                                    Button {
+                                        viewModel.selectAirport(suggestion)
+                                    } label: {
+                                        HStack {
+                                            VStack(alignment: .leading, spacing: 2) {
+                                                Text(suggestion.name)
+                                                    .font(.caption.weight(.semibold))
+                                                    .foregroundStyle(.primary)
+                                                Text("\(suggestion.city)\(suggestion.country.isEmpty ? "" : ", \(suggestion.country)")")
+                                                    .font(.caption2)
+                                                    .foregroundStyle(.secondary)
+                                            }
+                                            Spacer()
+                                            Text(suggestion.code)
+                                                .font(.caption2.weight(.bold))
+                                                .padding(.horizontal, 7)
+                                                .padding(.vertical, 4)
+                                                .foregroundStyle(AppTheme.primary)
+                                                .background(AppTheme.primary.opacity(0.12), in: RoundedRectangle(cornerRadius: 6))
+                                        }
+                                        .padding(.vertical, 8)
+                                        .padding(.horizontal, 10)
+                                    }
+                                    Divider()
+                                }
+                            }
+                            .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
+                        }
 
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 6) {
                                 ForEach(quickAirports, id: \.self) { item in
                                     Button(item) {
-                                        viewModel.airportQuery = item
+                                        viewModel.updateAirportQuery(item)
+                                        viewModel.airportSuggestions = []
                                     }
                                     .font(.caption2.weight(.medium))
                                     .padding(.horizontal, 10)
