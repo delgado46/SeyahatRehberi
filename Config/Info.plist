@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>tr</string>
+	<key>CFBundleDisplayName</key>
+	<string>Seyahat Rehberi</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>$(PRODUCT_NAME)</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>$(MARKETING_VERSION)</string>
+	<key>CFBundleVersion</key>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.seyahatrehberi.deeplink</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>seyahatrehberi</string>
+			</array>
+		</dict>
+	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Tabelaları, menüleri ve belgeleri gerçek zamanlı olarak Türkçeye çevirmek için kamera erişimi gereklidir.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Ortamda konuşulan yabancı dili canlı olarak dinleyip Türkçeye çevirmek için mikrofon erişimi gereklidir.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Konuşmaları metne dönüştürüp anlık olarak Türkçeye çevirmek için konuşma tanıma izni gereklidir.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Bulunduğunuz şehre göre gezi rotası, yakın restoranlar ve havalimanı ulaşım rehberi oluşturmak için konum erişimi gereklidir.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Ekran görüntülerindeki ve fotoğraflardaki yabancı metinleri Türkçeye çevirmek için galeri erişimi gereklidir.</string>
+	<key>LLM_API_BASE_URL</key>
+	<string>$(LLM_API_BASE_URL)</string>
+	<key>LLM_API_KEY</key>
+	<string>$(LLM_API_KEY)</string>
+	<key>LLM_MODEL_NAME</key>
+	<string>$(LLM_MODEL_NAME)</string>
+	<key>WEB_SEARCH_API_BASE_URL</key>
+	<string>$(WEB_SEARCH_API_BASE_URL)</string>
+	<key>WEB_SEARCH_API_KEY</key>
+	<string>$(WEB_SEARCH_API_KEY)</string>
+	<key>GOOGLE_PLACES_API_KEY</key>
+	<string>$(GOOGLE_PLACES_API_KEY)</string>
+	<key>UILaunchScreen</key>
+	<dict/>
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+	</array>
+</dict>
+</plist>

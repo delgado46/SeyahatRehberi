@@ -1,0 +1,80 @@
+name: iOS IPA Derleme (AltStore / SideStore)
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    name: SeyahatRehberi .ipa Derle
+    runs-on: macos-15
+
+    steps:
+      - name: Kodu indir
+        uses: actions/checkout@v4
+
+      - name: Xcode sürümünü göster
+        run: xcodebuild -version
+
+      - name: XcodeGen kur
+        run: brew install xcodegen
+
+      - name: Secrets.xcconfig oluştur
+        env:
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          LLM_API_BASE_URL: ${{ secrets.LLM_API_BASE_URL }}
+          LLM_MODEL_NAME: ${{ secrets.LLM_MODEL_NAME }}
+          WEB_SEARCH_API_KEY: ${{ secrets.WEB_SEARCH_API_KEY }}
+          GOOGLE_PLACES_API_KEY: ${{ secrets.GOOGLE_PLACES_API_KEY }}
+        run: |
+          cp Config/Secrets.xcconfig.example Config/Secrets.xcconfig
+          if [ -n "$LLM_API_KEY" ]; then
+            sed -i '' "s|^LLM_API_KEY =.*|LLM_API_KEY = ${LLM_API_KEY}|" Config/Secrets.xcconfig
+          fi
+          if [ -n "$LLM_API_BASE_URL" ]; then
+            SAFE_URL="${LLM_API_BASE_URL/https:\/\//https:\/\$()\/}"
+            sed -i '' "s|^LLM_API_BASE_URL =.*|LLM_API_BASE_URL = ${SAFE_URL}|" Config/Secrets.xcconfig
+          fi
+          if [ -n "$LLM_MODEL_NAME" ]; then
+            sed -i '' "s|^LLM_MODEL_NAME =.*|LLM_MODEL_NAME = ${LLM_MODEL_NAME}|" Config/Secrets.xcconfig
+          fi
+          if [ -n "$WEB_SEARCH_API_KEY" ]; then
+            sed -i '' "s|^WEB_SEARCH_API_KEY =.*|WEB_SEARCH_API_KEY = ${WEB_SEARCH_API_KEY}|" Config/Secrets.xcconfig
+          fi
+          if [ -n "$GOOGLE_PLACES_API_KEY" ]; then
+            sed -i '' "s|^GOOGLE_PLACES_API_KEY =.*|GOOGLE_PLACES_API_KEY = ${GOOGLE_PLACES_API_KEY}|" Config/Secrets.xcconfig
+          fi
+
+      - name: Xcode projesi üret
+        run: xcodegen generate
+
+      - name: iOS uygulamasını derle (İmzasız Release)
+        run: |
+          xcodebuild \
+            -project SeyahatRehberi.xcodeproj \
+            -scheme SeyahatRehberi \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES \
+            build
+
+      - name: IPA paketini oluştur
+        run: |
+          mkdir -p build/Payload
+          cp -R build/DerivedData/Build/Products/Release-iphoneos/SeyahatRehberi.app build/Payload/
+          cd build
+          zip -r -y SeyahatRehberi-iOS.ipa Payload
+          ls -lh SeyahatRehberi-iOS.ipa
+
+      - name: IPA dosyasını Artifact olarak yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: SeyahatRehberi-iOS-IPA
+          path: build/SeyahatRehberi-iOS.ipa
+          retention-days: 30

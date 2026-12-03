@@ -1,0 +1,57 @@
+name: SeyahatRehberi
+options:
+  bundleIdPrefix: com.seyahatrehberi
+  deploymentTarget:
+    iOS: "17.0"
+  xcodeVersion: "15.4"
+  createIntermediateGroups: true
+  defaultConfig: Debug
+
+configs:
+  Debug: debug
+  Release: release
+
+configFiles:
+  Debug: Config/Secrets.xcconfig
+  Release: Config/Secrets.xcconfig
+
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+    DEVELOPMENT_LANGUAGE: "tr"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+
+targets:
+  SeyahatRehberi:
+    type: application
+    platform: iOS
+    sources:
+      - path: SeyahatRehberi
+    dependencies:
+      - target: SeyahatRehberiShareExtension
+        embed: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.seyahatrehberi.app
+        INFOPLIST_FILE: Config/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Config/SeyahatRehberi.entitlements
+        TARGETED_DEVICE_FAMILY: "1"
+        SUPPORTS_MACCATALYST: NO
+        GENERATE_INFOPLIST_FILE: NO
+
+  SeyahatRehberiShareExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: SeyahatRehberiShareExtension
+      - path: SeyahatRehberi/Core/Configuration/AppGroupConstants.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.seyahatrehberi.app.ShareExtension
+        INFOPLIST_FILE: SeyahatRehberiShareExtension/Info.plist
+        CODE_SIGN_ENTITLEMENTS: SeyahatRehberiShareExtension/SeyahatRehberiShareExtension.entitlements
+        SKIP_INSTALL: YES
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: NO
